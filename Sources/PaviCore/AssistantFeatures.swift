@@ -132,6 +132,16 @@ public enum TimerParser {
             .contains(where: lower.contains) && words.count <= 8 {
             return .timerStatus
         }
+        // Pausieren / Fortsetzen
+        if mentionsTimer && words.count <= 6 && duration(in: lower) == nil {
+            let haltAn = (set.contains("halte") || set.contains("halt")) && set.contains("an")   // „halte den Timer an“
+            if haltAn || !set.isDisjoint(with: ["pausieren", "pausiere", "pausier", "pause", "anhalten", "einfrieren"]) {
+                return .timerPause
+            }
+            if !set.isDisjoint(with: ["weiter", "fortsetzen", "fort", "weiterlaufen", "fortfahren", "weitermachen"]) {
+                return .timerResume
+            }
+        }
         // Abbrechen
         if mentionsTimer && words.count <= 6
             && !set.isDisjoint(with: ["stopp", "stop", "aus", "abbrechen", "löschen", "beenden", "weg", "stoppen", "ausschalten"])
@@ -328,5 +338,127 @@ public struct HistoryEntry: Codable, Equatable, Identifiable, Sendable {
         self.date = date
         self.question = question
         self.answer = answer
+    }
+}
+
+// MARK: - Musik
+
+public enum MusicService: String, CaseIterable, Sendable {
+    case youtubeMusic, youtube
+
+    public var label: String {
+        switch self {
+        case .youtubeMusic: "YouTube Music"
+        case .youtube: "YouTube"
+        }
+    }
+}
+
+public enum MediaAction: Sendable, Equatable {
+    /// Pause nur, wenn etwas läuft; weiter nur, wenn nichts läuft (die Medientaste selbst schaltet nur um).
+    case pause, resume, next, previous
+}
+
+public enum MusicParser {
+    /// Nachsätze, die den Dienst nennen – längere zuerst.
+    static let serviceSuffixes: [(String, MusicService)] = [
+        ("youtube music", .youtubeMusic), ("youtube musik", .youtubeMusic), ("you tube music", .youtubeMusic),
+        ("you tube musik", .youtubeMusic), ("yt music", .youtubeMusic), ("youtubemusic", .youtubeMusic),
+        ("youtube", .youtube), ("you tube", .youtube),
+    ]
+    static let prefixes = ["spiel mir mal ", "spiele mir mal ", "spiel mal ", "spiele mal ", "spiel mir ", "spiele mir ",
+                           "spiel bitte ", "spiele bitte ", "spiel ", "spiele ", "play ", "starte das lied ", "starte den song "]
+    /// Zu ungenau für eine Suche – dann entscheidet Claude.
+    static let vague: Set<String> = ["musik", "etwas", "was", "irgendwas", "irgendetwas", "ein lied", "einen song", "ein spiel",
+                                     "weiter", "ab", "etwas musik", "mal was", "meine musik", "musik ab"]
+
+    public static func parse(_ lower: String, original: String) -> LocalCommand? {
+        var l = lower
+        var o = original
+        func drop(prefix n: Int) { l = String(l.dropFirst(n)); o = String(o.dropFirst(n)) }
+        func drop(suffix n: Int) { l = String(l.dropLast(n)); o = String(o.dropLast(n)) }
+
+        // Andere Dienste (Spotify, Apple Music) erledigt Claude.
+        if ["spotify", "apple music", "musik-app", "musik app", "soundcloud"].contains(where: lower.contains) { return nil }
+
+        var hasVerb = false
+        if l.hasSuffix(" ab") { drop(suffix: 3) }
+        if l.hasSuffix(" abspielen") { drop(suffix: 10); hasVerb = true }
+        if l.hasSuffix(" spielen") { drop(suffix: 8); hasVerb = true }
+        var service: MusicService?
+        for (name, s) in serviceSuffixes {
+            for joiner in [" auf ", " bei ", " in ", " über ", " mit ", " von "] where l.hasSuffix(joiner + name) {
+                drop(suffix: (joiner + name).count)
+                service = s
+                break
+            }
+            if service != nil { break }
+        }
+        for p in prefixes where l.hasPrefix(p) {
+            drop(prefix: p.count)
+            hasVerb = true
+            break
+        }
+        if l.hasSuffix(" ab") { drop(suffix: 3) }
+        if l.hasSuffix(" abspielen") { drop(suffix: 10); hasVerb = true }
+        if l.hasSuffix(" spielen") { drop(suffix: 8); hasVerb = true }
+        // „California Gurls von Katy Perry auf YouTube Music“ geht auch ohne „spiele“.
+        guard hasVerb || service != nil else { return nil }
+        for filler in ["das lied ", "den song ", "das album ", "den titel ", "die playlist "] where l.hasPrefix(filler) {
+            drop(prefix: filler.count)
+        }
+        let query = o.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?„“\""))
+        let ql = query.lowercased()
+        guard !query.isEmpty, !vague.contains(ql), query.split(separator: " ").count <= 12 else { return nil }
+        // Fragen („spielen die Bayern heute?“) gehen an Claude.
+        if !hasVerb || ["wer ", "wann ", "wie ", "was ", "ob "].contains(where: ql.hasPrefix) {
+            guard service != nil else { return nil }
+        }
+        return .playMusic(query: query, service: service)
+    }
+
+    public static func parseMedia(_ lower: String) -> LocalCommand? {
+        let t = lower.trimmingCharacters(in: CharacterSet(charactersIn: " .,!?"))
+        let pause: Set<String> = ["pause", "musik pausieren", "pausiere die musik", "pausier die musik", "musik pause",
+                                  "musik anhalten", "halte die musik an", "musik stoppen", "stopp die musik", "stop die musik",
+                                  "mach die musik aus", "musik aus", "lied pausieren", "video pausieren", "pausiere das video",
+                                  "video anhalten", "mach mal pause"]
+        let resume: Set<String> = ["spiel weiter", "spiele weiter", "weiterspielen", "musik weiter", "musik fortsetzen", "play",
+                                   "wiedergabe fortsetzen", "video weiter", "mach die musik wieder an", "musik wieder an"]
+        let next: Set<String> = ["nächstes lied", "nächster song", "nächster titel", "nächstes", "skip", "überspringen",
+                                 "lied überspringen", "song überspringen", "weiter zum nächsten lied", "nächstes video"]
+        let previous: Set<String> = ["vorheriges lied", "letztes lied", "voriges lied", "vorheriger song", "vorheriger titel",
+                                     "lied zurück", "zurück zum letzten lied", "nochmal von vorne"]
+        if pause.contains(t) { return .media(.pause) }
+        if resume.contains(t) { return .media(.resume) }
+        if next.contains(t) { return .media(.next) }
+        if previous.contains(t) { return .media(.previous) }
+        return nil
+    }
+}
+
+/// Erstes passendes Video aus einer YouTube-Ergebnisseite.
+public enum YouTubeResults {
+    public struct Hit: Equatable, Sendable {
+        public var videoId: String
+        public var title: String
+    }
+
+    public static func firstHit(in html: String) -> Hit? {
+        // Normale Treffer stehen in „videoRenderer“ (Werbung nicht).
+        guard let re = try? NSRegularExpression(pattern: #""videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})""#),
+              let m = re.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
+              let idRange = Range(m.range(at: 1), in: html) else { return nil }
+        let id = String(html[idRange])
+        var title = ""
+        let after = html[idRange.upperBound...].prefix(1500)
+        if let t = after.range(of: #""title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)""#, options: .regularExpression) {
+            let raw = String(after[t])
+            if let start = raw.range(of: #""text":""#) {
+                title = String(raw[start.upperBound...].dropLast())
+                    .replacingOccurrences(of: "\\u0026", with: "&").replacingOccurrences(of: "\\\"", with: "\"")
+            }
+        }
+        return Hit(videoId: id, title: title)
     }
 }

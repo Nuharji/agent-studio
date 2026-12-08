@@ -53,6 +53,23 @@ if let i = args.firstIndex(of: "--ask"), i + 1 < args.count {
     RunLoop.main.run()
 }
 
+if let i = args.firstIndex(of: "--media"), i + 1 < args.count {
+    // open -n Pavi.app --args --media pause|resume|next|previous → Medientaste testen (braucht Pavis Bedienungshilfen-Recht).
+    let action: MediaAction? = ["pause": .pause, "resume": .resume, "next": .next, "previous": .previous][args[i + 1]]
+    if let action { print("Gesendet: \(MediaKeys.send(action))") }
+    exit(0)
+}
+
+if let i = args.firstIndex(of: "--play"), i + 1 < args.count {
+    // Pavi --play "Titel" → testet Suchen, Öffnen und Abspielen ohne Mikrofon.
+    MusicPlayer.play(args[i + 1], service: .youtubeMusic) { result in print("Gefunden: \(result)") }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+        print("Nach 10 s spielt etwas: \(AudioOutput.isPlaying)")
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+
 if let i = args.firstIndex(of: "--render-hud"), i + 1 < args.count {
     // Pavi --render-hud bild.png → rendert drei HUD-Zustände mit Beispieldaten (zur Kontrolle des Designs).
     MainActor.assumeIsolated { renderHUDPreview(to: args[i + 1]) }

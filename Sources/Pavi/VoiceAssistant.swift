@@ -401,6 +401,7 @@ final class VoiceAssistant: ObservableObject {
     private func handle(_ command: LocalCommand) {
         switch command {
         case .stop:
+            pendingQuestion = nil   // „Stopp“ selbst gehört nicht in den Verlauf
             stopEverything()
         case .newConversation:
             newConversation()
@@ -475,6 +476,40 @@ final class VoiceAssistant: ObservableObject {
         case .timerCancel:
             let count = timers.cancelAll()
             reply(count == 0 ? "Es läuft gerade kein Timer\(n)." : (count == 1 ? "Timer gestoppt\(n)." : "Alle \(count) Timer gestoppt\(n)."))
+        case .timerPause:
+            let count = timers.pauseAll()
+            if count > 0, let t = timers.timers.first(where: { $0.isPaused }) {
+                reply((count == 1 ? "Timer pausiert" : "\(count) Timer pausiert") + "\(n). Noch \(TimeFormat.spoken(timers.remaining(t))). Sag „Timer weiter“, wenn es weitergehen soll.")
+            } else {
+                reply(timers.timers.contains(where: \.isPaused) ? "Der Timer ist schon pausiert\(n)." : "Es läuft gerade kein Timer\(n).")
+            }
+        case .timerResume:
+            let count = timers.resumeAll()
+            if count > 0, let t = timers.timers.first(where: { !$0.isAlarm }) {
+                reply("Timer läuft weiter\(n). Noch \(TimeFormat.spoken(timers.remaining(t))).")
+            } else {
+                reply("Es ist kein Timer pausiert\(n).")
+            }
+        case .playMusic(let query, let named):
+            guard let service = named ?? settings.defaultMusicService else {
+                // Kein Standarddienst gewählt → Claude entscheidet.
+                askClaude(transcript)
+                return
+            }
+            playMusic(query, service: service)
+        case .media(let action):
+            guard MediaKeys.send(action) else {
+                reply("Gerade läuft nichts\(n).")
+                return
+            }
+            switch action {
+            case .pause: response = "⏸ Pause"
+            case .resume: response = "▶︎ Weiter"
+            case .next: response = "⏭ Nächster Titel"
+            case .previous: response = "⏮ Vorheriger Titel"
+            }
+            commitHistory()
+            goIdle()
         case .timerStatus:
             if let next = timers.timers.first {
                 let rest = TimeFormat.spoken(timers.remaining(next))
@@ -495,6 +530,30 @@ final class VoiceAssistant: ObservableObject {
     /// Lokale, kurze Antwort.
     /// ", Jamie" – zum Anhängen an Sätze (leer, wenn kein Name eingetragen ist).
     private var n: String { settings.trimmedName.isEmpty ? "" : ", \(settings.trimmedName)" }
+
+    /// Sucht den Titel, öffnet ihn und startet die Wiedergabe. Ohne Ansage, damit die Musik nicht übertönt wird.
+    private func playMusic(_ query: String, service: MusicService) {
+        state = .thinking
+        activity = "Suche „\(query)“ auf \(service.label) …"
+        allowFollowUp = false   // sonst würde Pavi den Liedtext als Rückfrage verstehen
+        startBargeIn()
+        let gen = askGeneration
+        MusicPlayer.play(query, service: service) { [weak self] result in
+            guard let self, gen == self.askGeneration else { return }
+            self.activity = ""
+            switch result {
+            case .success(let title):
+                self.response = "▶︎ \(title)"
+                NSSound(named: "Purr")?.play()
+                self.commitHistory()
+                self.goIdle()
+            case .failure(let error):
+                self.errorMessage = error.localizedDescription
+                MusicPlayer.openSearch(query, service: service)
+                self.reply("Ich habe \(query) nicht direkt gefunden\(self.n) und dir die Suche auf \(service.label) geöffnet.")
+            }
+        }
+    }
 
     /// „7 Uhr 30“ / „17 Uhr“
     static func clockText(_ date: Date) -> String {

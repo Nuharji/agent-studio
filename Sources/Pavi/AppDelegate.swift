@@ -159,8 +159,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         for t in voice.timers.timers {
             let left = t.isAlarm ? VoiceAssistant.clockText(t.end) : TimeFormat.clock(voice.timers.remaining(t))
             let name = t.label ?? (t.isAlarm ? "Wecker" : "Timer")
-            let ti = item("⏱ \(name) – \(left)  (abbrechen)", #selector(cancelTimer(_:)))
-            ti.representedObject = t.id
+            let ti = item("⏱ \(name) – \(left)\(t.isPaused ? " (pausiert)" : "")", nil)
+            let sub = NSMenu()
+            if !t.isAlarm {
+                let p = item(t.isPaused ? "Fortsetzen" : "Pausieren", #selector(togglePauseTimer(_:)))
+                p.representedObject = t.id
+                sub.addItem(p)
+            }
+            let c = item("Abbrechen", #selector(cancelTimer(_:)))
+            c.representedObject = t.id
+            sub.addItem(c)
+            ti.submenu = sub
             menu.addItem(ti)
         }
         menu.addItem(item("Stopp", #selector(stopVoice)))
@@ -215,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         sender.isEnabled = false
     }
 
-    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+    private func item(_ title: String, _ action: Selector?, key: String = "") -> NSMenuItem {
         let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
         i.target = self
         return i
@@ -230,6 +239,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func openSettings() { showSettings() }
     @objc private func openCalibration() { showCalibration() }
     @objc private func openHistory() { showHistory() }
+    @objc private func togglePauseTimer(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { voice.timers.togglePause(id) }
+    }
     @objc private func cancelTimer(_ sender: NSMenuItem) {
         if let id = sender.representedObject as? UUID { voice.timers.cancel(id) }
     }

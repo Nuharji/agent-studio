@@ -213,6 +213,14 @@ struct SettingsView: View {
                 Text("Am besten mit Kopfhörern – über Lautsprecher hört das Mikrofon Pavi selbst mit (das eigene Echo wird herausgefiltert).")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("Musik") {
+                Picker("„Spiele …“ ohne Dienst", selection: $settings.musicService) {
+                    ForEach(MusicService.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
+                    Text("Claude entscheiden lassen").tag("")
+                }
+                Text("„Spiele California Gurls“ sucht den Titel, öffnet ihn und startet die Wiedergabe – blockiert der Browser das automatische Abspielen, drückt Pavi Play. „Pause“, „spiel weiter“, „nächstes Lied“ steuern jede Wiedergabe über die Medientasten.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Stimme") {
                 Picker("Stimme", selection: $settings.voiceIdentifier) {
                     Text("Automatisch (beste deutsche)").tag("")

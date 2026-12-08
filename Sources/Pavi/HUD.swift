@@ -185,6 +185,7 @@ struct HUDTimer: Identifiable {
     var time: String
     var label: String
     var isAlarm: Bool
+    var paused: Bool = false
 }
 
 // MARK: - Live-Ansicht
@@ -233,7 +234,7 @@ struct HUDView: View {
                 HUDTimer(id: t.id,
                          time: t.isAlarm ? VoiceAssistant.clockText(t.end).uppercased() : TimeFormat.clock(timers.remaining(t)),
                          label: (t.label ?? (t.isAlarm ? "Wecker" : "Timer")).uppercased(),
-                         isAlarm: t.isAlarm)
+                         isAlarm: t.isAlarm, paused: t.isPaused)
             },
             flipSkeleton: settings.mirrorPreview != settings.mirrorCamera,
             disabledGestures: settings.disabledGestures.count,
@@ -393,10 +394,11 @@ struct HUDBody<Camera: View>: View {
 
     private func timerChip(_ t: HUDTimer) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: t.isAlarm ? "alarm" : "timer")
+            Image(systemName: t.paused ? "pause.fill" : (t.isAlarm ? "alarm" : "timer"))
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(PaviTheme.accent)
-            Text(t.time).font(PaviTheme.mono(12, .bold)).monospacedDigit().foregroundStyle(PaviTheme.text)
+            Text(t.time).font(PaviTheme.mono(12, .bold)).monospacedDigit()
+                .foregroundStyle(t.paused ? PaviTheme.textDim : PaviTheme.text)
             Text(t.label).font(PaviTheme.mono(9, .semibold)).tracking(1).foregroundStyle(PaviTheme.textDim).lineLimit(1)
         }
         .padding(.horizontal, 12).padding(.vertical, 6)

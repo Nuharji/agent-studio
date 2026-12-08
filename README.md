@@ -117,6 +117,9 @@ Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 | „Weck mich um 7 Uhr 30“, „Wecker um halb acht“ | Wecker (Pavi klingelt und sagt die Uhrzeit) |
 | „Erinnere mich um 17 Uhr an das Training“ | Erinnerung zu einer Uhrzeit (heute oder morgen) |
 | „Wie lange noch?“ / „Timer stoppen“ | Restzeit ansagen / alle Timer abbrechen |
+| „Spiele California Gurls auf YouTube Music“ (oder nur „Spiele …“) | sucht den Titel, öffnet ihn direkt und startet die Wiedergabe |
+| „Pause“, „Spiel weiter“, „Nächstes Lied“, „Vorheriges Lied“ | steuert die laufende Wiedergabe (Medientasten, auch im Browser) |
+| „Timer pausieren“ / „Timer weiter“ | hält Timer an bzw. lässt sie weiterlaufen |
 | „Merk dir, dass ich in Dresden wohne“ | speichert die Notiz im Gedächtnis |
 | „Vergiss das“ / „Vergiss, dass …“ / „Vergiss alles über mich“ | löscht die letzte, eine bestimmte oder alle Notizen |
 | „Guten Morgen“, „Feierabend“ (eigene Auslöser) | startet die passende Routine |
@@ -127,6 +130,15 @@ Ist die Spracherkennung aus, hört Pavi nicht mehr auf „Hey Pavi“. Zurückho
 Alles andere geht an **Claude Code**, zum Beispiel „Wie wird das Wetter morgen?“, „Mach die Musik leiser“, „Erinnere mich um 17 Uhr ans Training“ oder „Welche Dateien habe ich heute geändert?“. Pavi liest die Antwort **schon vor, während Claude sie noch schreibt**: Jeder fertige Satz wird sofort gesprochen. Das Gespräch bleibt erhalten, sodass Rückfragen funktionieren. Nach 15 Minuten Pause beginnt automatisch ein neues Gespräch.
 
 **Fragen zum Bildschirm:** „Hey Pavi, was steht hier?“, „Lies mir das vor“, „Was bedeutet diese Fehlermeldung?“ oder „Fass diese Seite zusammen“. Pavi macht dann ein Bildschirmfoto von dem Bildschirm, auf dem der Mauszeiger ist. Pavis eigenes HUD ist darauf nicht zu sehen. Claude Code bekommt das Foto mit der Frage. Gespeichert wird nur das jeweils letzte Foto, unter `~/Library/Caches/Pavi/screens/`. Dafür ist die Berechtigung *Bildschirmaufnahme* nötig.
+
+### Musik
+
+„Hey Pavi, spiele California Gurls auf YouTube Music“ erledigt Pavi selbst, ohne Claude:
+1. Pavi sucht den Titel auf YouTube und nimmt den ersten echten Treffer, keine Werbung.
+2. Pavi öffnet ihn direkt als Wiedergabe in deinem Standardbrowser.
+3. Läuft nach ein paar Sekunden kein Ton, weil der Browser automatisches Abspielen blockiert, drückt Pavi selbst Play.
+
+Gedrückt wird nur, wenn der Browser noch vorne ist. Ohne Dienstangabe nimmt Pavi den Standarddienst aus *Einstellungen → Sprache → Musik*; dort kannst du auch „Claude entscheiden lassen“ wählen. Anfragen für Spotify oder Apple Music gehen weiter an Claude. Während Musik läuft, hört Pavi nach dem Start keine Rückfrage ab, damit der Liedtext nicht als Befehl verstanden wird.
 
 ### Gedächtnis
 
@@ -142,7 +154,7 @@ Gestartet wird eine Routine mit „Hey Pavi, guten Morgen“ oder „Hey Pavi, s
 
 ### Timer & Wecker
 
-Timer und Wecker laufen lokal in Pavi, ohne Claude, und starten sofort. Läuft einer ab, klingelt Pavi und sagt, wofür er gestellt war. Spricht Pavi gerade, kommt die Meldung direkt danach. Die laufenden Timer siehst du mit Countdown im HUD und im ✋-Menü; dort kannst du sie auch einzeln abbrechen. Beendest du Pavi, gehen die Timer verloren.
+Timer und Wecker laufen lokal in Pavi, ohne Claude, und starten sofort. Läuft einer ab, klingelt Pavi und sagt, wofür er gestellt war. Spricht Pavi gerade, kommt die Meldung direkt danach. Die laufenden Timer siehst du mit Countdown im HUD und im ✋-Menü. Dort kannst du sie auch einzeln pausieren, fortsetzen oder abbrechen. Per Sprache geht das mit „Timer pausieren“ und „Timer weiter“. Wecker laufen nach der Uhr und lassen sich nicht pausieren. Beendest du Pavi, gehen die Timer verloren.
 
 ### Verlauf
 

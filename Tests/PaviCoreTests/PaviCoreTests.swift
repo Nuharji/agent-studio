@@ -330,7 +330,7 @@ func zoomHand(_ k: CGFloat) -> HandFrame {
     #expect(CommandParser.parse("Erklär mir bitte wie ich bei FaceTime die Kamera ausschalten kann") ==
             .ask("Erklär mir bitte wie ich bei FaceTime die Kamera ausschalten kann"))
     #expect(CommandParser.parse("Stell die Sprache auf Englisch") == .ask("Stell die Sprache auf Englisch"))
-    #expect(CommandParser.parse("Mach die Musik aus") == .ask("Mach die Musik aus"))
+    #expect(CommandParser.parse("Mach die Musik aus") == .media(.pause))
 }
 
 @Test func previewCommands() {
@@ -567,4 +567,42 @@ func runScissors(_ d: ScissorsDetector, _ steps: [([HandFrame], Int)], start: Do
     #expect(FollowUp.isDismissal("Danke!"))
     #expect(FollowUp.isDismissal("nein, danke"))
     #expect(!FollowUp.isDismissal("und morgen?"))
+}
+
+// MARK: - Timer pausieren, Musik
+
+@Test func parsesTimerPause() {
+    #expect(CommandParser.parse("pausiere den Timer") == .timerPause)
+    #expect(CommandParser.parse("Timer pausieren") == .timerPause)
+    #expect(CommandParser.parse("halte den Timer an") == .timerPause)
+    #expect(CommandParser.parse("Timer weiter") == .timerResume)
+    #expect(CommandParser.parse("setze den Timer fort") == .timerResume)
+    #expect(CommandParser.parse("Timer stoppen") == .timerCancel)
+}
+
+@Test func parsesMusic() {
+    #expect(CommandParser.parse("Spiele California Gurls auf YouTube Music")
+            == .playMusic(query: "California Gurls", service: .youtubeMusic))
+    #expect(CommandParser.parse("california girl von katy perry auf youtube music")
+            == .playMusic(query: "california girl von katy perry", service: .youtubeMusic))
+    #expect(CommandParser.parse("spiel mal Bohemian Rhapsody von Queen")
+            == .playMusic(query: "Bohemian Rhapsody von Queen", service: nil))
+    #expect(CommandParser.parse("spiele das Lied Shape of You auf YouTube ab")
+            == .playMusic(query: "Shape of You", service: .youtube))
+    #expect(CommandParser.parse("spiel Musik") == .ask("spiel Musik"))
+    #expect(CommandParser.parse("spiele Daft Punk auf Spotify") == .ask("spiele Daft Punk auf Spotify"))
+    #expect(CommandParser.parse("nächstes Lied") == .media(.next))
+    #expect(CommandParser.parse("Musik pausieren") == .media(.pause))
+    #expect(CommandParser.parse("spiel weiter") == .media(.resume))
+}
+
+@Test func findsYouTubeHit() {
+    let html = #"…"adSlotRenderer":{"videoId":"AAAAAAAAAAA"}…"videoRenderer":{"videoId":"F57P9C4SAW4","thumbnail":{},"title":{"runs":[{"text":"Katy Perry - California Gurls (Official Music Video) ft. Snoop Dogg"}]}}…"videoRenderer":{"videoId":"S-fe9T28VLM""#
+    #expect(YouTubeResults.firstHit(in: html)
+            == YouTubeResults.Hit(videoId: "F57P9C4SAW4", title: "Katy Perry - California Gurls (Official Music Video) ft. Snoop Dogg"))
+    #expect(YouTubeResults.firstHit(in: "nichts") == nil)
+}
+
+@Test func newTimerIsNotResume() {
+    #expect(CommandParser.parse("setz einen Timer auf 5 Minuten") == .timer(seconds: 300, label: nil))
 }

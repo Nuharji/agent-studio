@@ -91,6 +91,10 @@ struct PaviTimer: Identifiable, Equatable {
     /// Ursprüngliche Dauer in Sekunden (0 bei Weckern).
     var duration: Int
     var isAlarm: Bool
+    /// Gesetzt, solange der Timer pausiert ist: verbleibende Sekunden.
+    var pausedRemaining: Int?
+
+    var isPaused: Bool { pausedRemaining != nil }
 }
 
 /// Läuft lokal, ohne Claude. Meldet sich über `onFire`, wenn ein Timer abläuft.
@@ -121,7 +125,48 @@ final class TimerCenter: ObservableObject {
         if timers.isEmpty { stopTicking() }
     }
 
-    func remaining(_ t: PaviTimer) -> Int { max(0, Int(t.end.timeIntervalSince(now).rounded(.up))) }
+    func remaining(_ t: PaviTimer) -> Int {
+        t.pausedRemaining ?? max(0, Int(t.end.timeIntervalSince(now).rounded(.up)))
+    }
+
+    /// Pausiert alle laufenden Timer (Wecker laufen nach der Uhr und werden nicht pausiert).
+    /// - Returns: Anzahl pausierter Timer
+    @discardableResult
+    func pauseAll() -> Int {
+        now = Date()
+        var n = 0
+        for i in timers.indices where !timers[i].isAlarm && !timers[i].isPaused {
+            timers[i].pausedRemaining = remaining(timers[i])
+            n += 1
+        }
+        return n
+    }
+
+    @discardableResult
+    func resumeAll() -> Int {
+        now = Date()
+        var n = 0
+        for i in timers.indices {
+            if let rest = timers[i].pausedRemaining {
+                timers[i].end = now.addingTimeInterval(TimeInterval(rest))
+                timers[i].pausedRemaining = nil
+                n += 1
+            }
+        }
+        timers.sort { $0.end < $1.end }
+        return n
+    }
+
+    func togglePause(_ id: UUID) {
+        guard let i = timers.firstIndex(where: { $0.id == id }), !timers[i].isAlarm else { return }
+        now = Date()
+        if let rest = timers[i].pausedRemaining {
+            timers[i].end = now.addingTimeInterval(TimeInterval(rest))
+            timers[i].pausedRemaining = nil
+        } else {
+            timers[i].pausedRemaining = remaining(timers[i])
+        }
+    }
 
     private func startTicking() {
         guard tick == nil else { return }
@@ -138,9 +183,9 @@ final class TimerCenter: ObservableObject {
 
     private func step() {
         now = Date()
-        let due = timers.filter { $0.end <= now }
+        let due = timers.filter { !$0.isPaused && $0.end <= now }
         guard !due.isEmpty else { return }
-        timers.removeAll { $0.end <= now }
+        timers.removeAll { !$0.isPaused && $0.end <= now }
         if timers.isEmpty { stopTicking() }
         due.forEach { onFire?($0) }
     }

@@ -80,6 +80,9 @@ final class AppSettings: ObservableObject {
     @Published var silenceTimeout: Double { didSet { d.set(silenceTimeout, forKey: "silenceTimeout") } }
     @Published var speechRate: Double { didSet { d.set(speechRate, forKey: "speechRate") } }
     @Published var voiceIdentifier: String { didSet { d.set(voiceIdentifier, forKey: "voiceIdentifier") } }
+    /// „Spiele …“ ohne Dienst: youtubeMusic, youtube oder "" (Claude entscheidet).
+    @Published var musicService: String { didSet { d.set(musicService, forKey: "musicService") } }
+    var defaultMusicService: MusicService? { MusicService(rawValue: musicService) }
     /// Nach einer Antwort kurz ohne Weckwort weiter zuhören.
     @Published var followUp: Bool { didSet { d.set(followUp, forKey: "followUp") } }
     @Published var followUpSeconds: Double { didSet { d.set(followUpSeconds, forKey: "followUpSeconds") } }
@@ -144,6 +147,7 @@ final class AppSettings: ObservableObject {
         voiceIdentifier = str("voiceIdentifier", "")
         bargeIn = bool("bargeIn", true)
         followUp = bool("followUp", true)
+        musicService = str("musicService", MusicService.youtubeMusic.rawValue)
         followUpSeconds = dbl("followUpSeconds", 5)
         routines = d.data(forKey: "routines").flatMap { try? JSONDecoder().decode([Routine].self, from: $0) } ?? Routine.defaults
 

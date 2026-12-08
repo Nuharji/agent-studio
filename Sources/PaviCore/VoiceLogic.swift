@@ -102,6 +102,12 @@ public enum LocalCommand: Equatable, Sendable {
     case alarm(TimeOfDay, label: String?)
     case timerCancel
     case timerStatus
+    case timerPause
+    case timerResume
+    /// „Spiele California Gurls auf YouTube Music“ (service nil = Standarddienst aus den Einstellungen)
+    case playMusic(query: String, service: MusicService?)
+    /// Medientasten: Pause/Weiter, nächster/vorheriger Titel
+    case media(MediaAction)
     case openApp(String)
     case type(String)
     case key(String)
@@ -169,6 +175,8 @@ public enum CommandParser {
         if lower.contains("kalibrier") && lower.split(separator: " ").count <= 5 { return .calibrate }
         if let memory = MemoryParser.parse(lower, original: original) { return memory }
         if let timer = TimerParser.parse(lower, original: original) { return timer }
+        if let media = MusicParser.parseMedia(lower) { return media }
+        if let music = MusicParser.parse(lower, original: original) { return music }
         if let preview = parsePreview(lower) { return preview }
         if let toggle = parseToggle(lower) { return toggle }
 
