@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import PaviCore
 
 let args = CommandLine.arguments
@@ -123,11 +124,30 @@ if let i = args.firstIndex(of: "--media"), i + 1 < args.count {
     exit(0)
 }
 
+if args.contains("--ax-dump") {
+    // open -n Pavi.app --args --ax-dump [--press] net.imput.helium → Knöpfe im Browserfenster auflisten, ggf. Play/Pause drücken.
+    if let app = NSRunningApplication.runningApplications(withBundleIdentifier: args.last ?? "").first {
+        BrowserPlayer.enableWebAccessibility(pid: app.processIdentifier)
+        Thread.sleep(forTimeInterval: 3)
+        let b = BrowserPlayer.findButton(pid: app.processIdentifier) { print($0) }
+        print("Ergebnis: \(b.map { "\($0.label) spielt=\($0.isPlaying) Mitte=\(String(describing: BrowserPlayer.center($0)))" } ?? "nichts")")
+        if args.contains("--press"), let b {
+            print("AXPress: \(BrowserPlayer.press(b))")
+            Thread.sleep(forTimeInterval: 2.5)
+            let after = BrowserPlayer.findButton(pid: app.processIdentifier)
+            print("Danach: \(after.map { "\($0.label) spielt=\($0.isPlaying)" } ?? "nichts"), Ton: \(AudioOutput.isPlaying)")
+        }
+        BrowserPlayer.disableEnhancedAccessibility(pid: app.processIdentifier)
+    }
+    exit(0)
+}
+
 if let i = args.firstIndex(of: "--play"), i + 1 < args.count {
     // Pavi --play "Titel" → testet Suchen, Öffnen und Abspielen ohne Mikrofon.
+    PlayWatcher.log = { print($0) }
     MusicPlayer.play(args[i + 1], service: .youtubeMusic) { result in print("Gefunden: \(result)") }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-        print("Nach 10 s spielt etwas: \(AudioOutput.isPlaying)")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+        print("Nach 15 s spielt etwas: \(AudioOutput.isPlaying)")
         exit(0)
     }
     RunLoop.main.run()

@@ -56,18 +56,92 @@ enum MusicPlayer {
         // Läuft nach dem Laden keine Musik, „drückt“ Pavi Play – wie eine echte Taste, das erlaubt der Browser.
         // Leertaste startet/pausiert bei YouTube Music, „k“ bei YouTube.
         let key: CGKeyCode = service == .youtubeMusic ? 49 : 40
-        ensurePlaying(browser: browser, key: key, attempts: [3.5, 3.0])
+        PlayWatcher(browser: browser, key: key).start()
+    }
+}
+
+/// Sorgt nach dem Öffnen dafür, dass wirklich Musik läuft.
+/// Weg 1 (zuverlässig): den Play/Pause-Knopf der Seite über die Bedienungshilfen lesen und drücken.
+/// Weg 2 (falls der Browser keinen Knopf zeigt): bei Stille die Wiedergabe-Taste der Seite tippen.
+final class PlayWatcher {
+    let browser: String?
+    let key: CGKeyCode
+    static let maxTime = 20.0
+    static let maxPresses = 3
+    /// Ohne gefundenen Knopf bis hierhin → Tastendruck als Ausweichlösung.
+    static let fallbackAfter = 8.0
+
+    private let queue = DispatchQueue(label: "pavi.play-watcher")
+    private var started = Date()
+    private var pid: pid_t?
+    private var presses = 0
+    private var lastPress: Date?
+    private var playingTicks = 0
+    private var keepAlive: PlayWatcher?
+    /// Zum Testen: Protokoll der Entscheidungen.
+    nonisolated(unsafe) static var log: ((String) -> Void)?
+
+    init(browser: String?, key: CGKeyCode) {
+        self.browser = browser
+        self.key = key
     }
 
-    private static func ensurePlaying(browser: String?, key: CGKeyCode, attempts: [Double]) {
-        guard let delay = attempts.first else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            guard !AudioOutput.isPlaying else { return }   // spielt schon → nichts drücken (sonst Pause)
-            // Nur drücken, wenn der Browser noch vorne ist – sonst landet die Taste in einer anderen App.
-            guard let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, browser == nil || front == browser else { return }
-            SystemInput.keyTap(key)
-            ensurePlaying(browser: browser, key: key, attempts: Array(attempts.dropFirst()))
+    func start() {
+        keepAlive = self
+        started = Date()
+        queue.asyncAfter(deadline: .now() + 0.8) { self.tick() }
+    }
+
+    private func tick() {
+        let elapsed = Date().timeIntervalSince(started)
+        if pid == nil, let app = runningBrowser() {
+            pid = app.processIdentifier
+            BrowserPlayer.enableWebAccessibility(pid: app.processIdentifier)
         }
+        let button = pid.flatMap { BrowserPlayer.findButton(pid: $0) }
+        Self.log?(String(format: "t=%.1f Knopf=%@ Drücke=%d", elapsed, button.map { "\($0.label)" } ?? "–", presses))
+
+        if let button {
+            if button.isPlaying {
+                playingTicks += 1
+                if playingTicks >= 3 { return finish("läuft") }   // 1,5 s lang „Pause“-Knopf → spielt wirklich
+            } else {
+                playingTicks = 0
+                let cooled = lastPress.map { Date().timeIntervalSince($0) >= 2 } ?? true
+                if elapsed >= 1.5 && cooled && presses < Self.maxPresses {
+                    let ok = BrowserPlayer.press(button)
+                    presses += 1
+                    lastPress = Date()
+                    Self.log?("→ Play-Knopf gedrückt (\(ok))")
+                }
+            }
+        } else if elapsed >= Self.fallbackAfter {
+            DispatchQueue.main.async { self.fallbackKey() }
+            return finish("kein Knopf gefunden → Taste")
+        }
+        if elapsed > Self.maxTime || presses >= Self.maxPresses && lastPress.map({ Date().timeIntervalSince($0) > 4 }) == true {
+            return finish("aufgegeben")
+        }
+        queue.asyncAfter(deadline: .now() + 0.5) { self.tick() }
+    }
+
+    private func runningBrowser() -> NSRunningApplication? {
+        if let browser { return NSRunningApplication.runningApplications(withBundleIdentifier: browser).first }
+        return NSWorkspace.shared.frontmostApplication
+    }
+
+    /// Alte Methode: nur bei Stille und nur, wenn der Browser vorne ist (sonst landet die Taste woanders).
+    private func fallbackKey() {
+        guard !AudioOutput.isPlaying,
+              let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, browser == nil || front == browser
+        else { return }
+        SystemInput.keyTap(key)
+    }
+
+    private func finish(_ why: String) {
+        Self.log?("Ende: \(why)")
+        if let pid { BrowserPlayer.disableEnhancedAccessibility(pid: pid) }
+        keepAlive = nil
     }
 }
 

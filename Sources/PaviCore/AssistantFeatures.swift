@@ -462,3 +462,19 @@ public enum YouTubeResults {
         return Hit(videoId: id, title: title)
     }
 }
+
+/// Beschriftung des Play/Pause-Knopfs einer Webseite (YouTube, YouTube Music …).
+public enum PlayButtonLabel {
+    static let play: Set<String> = ["wiedergabe", "wiedergeben", "abspielen", "play", "wiedergabe starten"]
+    static let pause: Set<String> = ["pause", "pausieren"]
+
+    /// true = Knopf zeigt „Pause“ (es läuft), false = zeigt „Play“, nil = kein Play/Pause-Knopf.
+    public static func showsPause(_ label: String) -> Bool? {
+        var l = label.trimmingCharacters(in: .whitespaces).lowercased()
+        // Tastenkürzel-Hinweis entfernen: „Wiedergabe (k)“ → „wiedergabe“
+        if let r = l.range(of: #"\s*\([a-z]\)$"#, options: .regularExpression) { l.removeSubrange(r) }
+        if pause.contains(l) { return true }
+        if play.contains(l) { return false }
+        return nil
+    }
+}

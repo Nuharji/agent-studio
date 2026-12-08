@@ -145,9 +145,9 @@ Alles andere geht an **Claude Code**, zum Beispiel „Wie wird das Wetter morgen
 „Hey Pavi, spiele California Gurls auf YouTube Music“ erledigt Pavi selbst, ohne Claude:
 1. Pavi sucht den Titel auf YouTube und nimmt den ersten echten Treffer, keine Werbung.
 2. Pavi öffnet ihn direkt als Wiedergabe in deinem Standardbrowser.
-3. Läuft nach ein paar Sekunden kein Ton, weil der Browser automatisches Abspielen blockiert, drückt Pavi selbst Play.
+3. Pavi liest über die Bedienungshilfen den Play/Pause-Knopf der Seite. Steht er auf „Wiedergeben“, weil der Browser automatisches Abspielen blockiert, drückt Pavi ihn, bis er „Pausieren“ zeigt. Das funktioniert auch, wenn der Browser nicht vorne ist.
 
-Gedrückt wird nur, wenn der Browser noch vorne ist. Ohne Dienstangabe nimmt Pavi den Standarddienst aus *Einstellungen → Sprache → Musik*; dort kannst du auch „Claude entscheiden lassen“ wählen. Anfragen für Spotify oder Apple Music gehen weiter an Claude. Während Musik läuft, hört Pavi nach dem Start keine Rückfrage ab, damit der Liedtext nicht als Befehl verstanden wird.
+Auf den Ton allein verlässt sich Pavi nicht: Chromium-Browser wie Helium melden beim Laden der Seite kurz „Ton läuft“, auch wenn gar nichts spielt. Nur wenn der Browser keinen Knopf zeigt, tippt Pavi wie früher die Wiedergabe-Taste der Seite (Leertaste bzw. „k“), und zwar nur, wenn der Browser vorne ist. Ohne Dienstangabe nimmt Pavi den Standarddienst aus *Einstellungen → Sprache → Musik*; dort kannst du auch „Claude entscheiden lassen“ wählen. Anfragen für Spotify oder Apple Music gehen weiter an Claude. Während Musik läuft, hört Pavi nach dem Start keine Rückfrage ab, damit der Liedtext nicht als Befehl verstanden wird.
 
 ### Gedächtnis
 
@@ -199,6 +199,13 @@ testet die Kette Claude → Sprachausgabe ganz ohne Mikrofon.
 ```
 
 rendert das HUD mit Beispieldaten als Bild.
+
+```bash
+open -n -W ~/Applications/Pavi.app --args --play "California Gurls"
+open -n -W ~/Applications/Pavi.app --args --ax-dump --press net.imput.helium
+```
+
+Der erste Befehl testet Suchen, Öffnen und Abspielen und protokolliert jeden Schritt. Der zweite listet die Knöpfe im Browserfenster und drückt Play/Pause.
 
 ```bash
 open -n -W ~/Applications/Pavi.app --args --track-test 10 ~/Desktop/tracking.txt

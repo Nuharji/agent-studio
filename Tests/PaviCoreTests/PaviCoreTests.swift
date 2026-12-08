@@ -684,3 +684,13 @@ func runScissors(_ d: ScissorsDetector, _ steps: [([HandFrame], Int)], start: Do
     // Ungekippte Hand: Handgröße bleibt die Handlänge.
     #expect(abs(HandMetrics(makeHand())!.handSize - makeHand().distance(.wrist, .middleMCP)!) < 0.0001)
 }
+
+@Test func readsPlayButtonLabels() {
+    #expect(PlayButtonLabel.showsPause("Pausieren") == true)
+    #expect(PlayButtonLabel.showsPause("Pause (k)") == true)
+    #expect(PlayButtonLabel.showsPause("Wiedergeben") == false)
+    #expect(PlayButtonLabel.showsPause("Wiedergabe (k)") == false)
+    #expect(PlayButtonLabel.showsPause("abspielen") == false)
+    #expect(PlayButtonLabel.showsPause("California Gurls abspielen") == nil)   // Playlist-Eintrag, nicht der Player
+    #expect(PlayButtonLabel.showsPause("Bookmark this tab") == nil)
+}
