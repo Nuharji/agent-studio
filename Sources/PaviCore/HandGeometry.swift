@@ -100,6 +100,7 @@ public enum Pose: String, Sendable, CaseIterable {
     case pinchMiddle  // Daumen + Mittelfinger → Rechtsklick
     case victory      // Zeige- + Mittelfinger → Scrollen
     case phone        // 🤙 Daumen + kleiner Finger → Sprachassistent
+    case zoom         // „L“: Daumen + Zeigefinger gespreizt → Abstand ändern = Zoom
 
     public var label: String {
         switch self {
@@ -110,6 +111,7 @@ public enum Pose: String, Sendable, CaseIterable {
         case .pinchMiddle: "Rechtsklick"
         case .victory: "Scrollen"
         case .phone: "🤙 Assistent"
+        case .zoom: "Zoom"
         }
     }
 }
@@ -133,6 +135,7 @@ public enum PoseClassifier {
     public static func classify(_ m: HandMetrics,
                                 pinchIndexActive: Bool = false,
                                 pinchMiddleActive: Bool = false,
+                                zoomActive: Bool = false,
                                 t: PoseThresholds = PoseThresholds()) -> Pose {
         func r(_ f: Finger) -> CGFloat { m.reach[f] ?? 0 }
         func ext(_ f: Finger) -> Bool { r(f) > t.extended }
@@ -160,6 +163,13 @@ public enum PoseClassifier {
         }
         if Finger.allCases.allSatisfy(ext) {
             return .openPalm
+        }
+        // Zoom: einmal aktiv, bleibt er es auch beim Schließen der Hand (bis kurz vor dem Pinch).
+        let zoomThumb = zoomActive ? t.thumbOut * 0.5 : t.thumbOut
+        let zoomGap = zoomActive ? t.pinchEnter + 0.05 : t.pinchExit
+        if ext(.index) && fold(.middle) && fold(.ring) && fold(.little)
+            && m.thumbOut > zoomThumb && m.thumbIndex > zoomGap {
+            return .zoom
         }
         return .pointer
     }

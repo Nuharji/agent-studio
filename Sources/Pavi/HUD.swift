@@ -610,6 +610,7 @@ struct SkeletonView: View {
             case .pinchMiddle?: [.thumbTip, .middleTip]
             case .victory?: [.indexTip, .middleTip]
             case .phone?: [.thumbTip, .littleTip]
+            case .zoom?: [.thumbTip, .indexTip]
             default: []
             }
             for j in Joint.allCases {

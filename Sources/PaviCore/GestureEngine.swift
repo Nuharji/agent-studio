@@ -7,6 +7,8 @@ public enum SystemAction: Sendable, Equatable {
     case spaceLeft       // Schreibtisch links (⌃←)
     case spaceRight      // Schreibtisch rechts (⌃→)
     case missionControl  // ⌃↑
+    case zoomIn          // ⌘+
+    case zoomOut         // ⌘−
 }
 
 /// Ziel der Gesten-Engine. In der App: echte Maus-/Tastaturereignisse. In Tests: ein Recorder.
@@ -23,7 +25,7 @@ public protocol InputSink: AnyObject {
 
 /// Einzeln abschaltbare Gesten.
 public enum GestureFeature: String, CaseIterable, Sendable {
-    case move, click, drag, rightClick, scroll, spaces, missionControl, voice
+    case move, click, drag, rightClick, scroll, zoom, spaces, missionControl, voice
 
     public var label: String {
         switch self {
@@ -35,6 +37,7 @@ public enum GestureFeature: String, CaseIterable, Sendable {
         case .spaces: "🖐 Schreibtisch wechseln (seitlich wischen)"
         case .missionControl: "🖐 Mission Control (nach oben wischen)"
         case .voice: "🤙 Assistent-Geste"
+        case .zoom: "🤏 Zoom (Daumen–Zeigefinger spreizen)"
         }
     }
 }
@@ -68,6 +71,14 @@ public struct GestureStatus: Sendable, Equatable {
     public var dragging: Bool
     public var metrics: HandMetrics?
 
+    public init(handVisible: Bool, pose: Pose?, rawPose: Pose?, dragging: Bool, metrics: HandMetrics?) {
+        self.handVisible = handVisible
+        self.pose = pose
+        self.rawPose = rawPose
+        self.dragging = dragging
+        self.metrics = metrics
+    }
+
     public static let none = GestureStatus(handVisible: false, pose: nil, rawPose: nil, dragging: false, metrics: nil)
 }
 
@@ -97,6 +108,14 @@ public final class GestureEngine {
     private var scrollRemainder = CGPoint.zero
 
     private var phoneStart: Double?
+
+    private var zoomBase: CGFloat?
+    private var lastZoom: Double = -100
+    /// Nach dem Zoomen kurz keine Klicks: die Hand schließt sich dabei oft bis zum Pinch.
+    private var noClickUntil: Double = -100
+    private var lastMetrics: HandMetrics?
+    /// Abstand Daumen–Zeigefinger (relativ), um den sich die Hand für einen Zoomschritt öffnen/schließen muss.
+    public static let zoomStep: CGFloat = 0.16
     private var lastVoice: Double = -100
 
     private struct Sample { var t: Double; var palm: CGPoint; var cursor: CGPoint; var pose: Pose }
@@ -121,10 +140,13 @@ public final class GestureEngine {
         }
         lastHandTime = t
 
-        let raw = PoseClassifier.classify(m,
+        lastMetrics = m
+        var raw = PoseClassifier.classify(m,
                                           pinchIndexActive: stablePose == .pinchIndex,
                                           pinchMiddleActive: stablePose == .pinchMiddle,
+                                          zoomActive: stablePose == .zoom,
                                           t: config.thresholds)
+        if raw == .zoom && !config.allows(.zoom) { raw = .pointer }
         aspect = max(frame.aspect, 0.5)
         let mapped = map(m.palm)
         let f = filter.filter(CGPointLike(x: mapped.x, y: mapped.y), t: t)
@@ -215,6 +237,10 @@ public final class GestureEngine {
         case .phone:
             phoneStart = nil
             offset = nil
+        case .zoom:
+            zoomBase = nil
+            offset = nil
+            noClickUntil = t + 0.8
         default:
             break
         }
@@ -223,13 +249,15 @@ public final class GestureEngine {
         // Eine Hand, die gerade erst auftaucht, soll nicht sofort klicken.
         guard old != nil else {
             if new == .phone { phoneStart = t }
+            if new == .zoom { zoomBase = lastMetrics?.thumbIndex }
             if new == .victory { scrollPrev = smooth }
             return
         }
 
         switch new {
         case .pinchIndex:
-            guard config.allows(.click), let sink else { return }
+            // Beim Herauszoomen schließt sich die Hand zum Pinch – das ist kein Klick.
+            guard config.allows(.click), old != .zoom, t >= noClickUntil, let sink else { return }
             let pos = sink.cursorPosition
             var count = 1
             if let up = lastUp, t - up.t < 0.45, hypot(pos.x - up.pos.x, pos.y - up.pos.y) < 12 {
@@ -247,6 +275,8 @@ public final class GestureEngine {
             scrollRemainder = .zero
         case .phone:
             phoneStart = t
+        case .zoom:
+            zoomBase = lastMetrics?.thumbIndex
         default:
             break
         }
@@ -291,6 +321,17 @@ public final class GestureEngine {
             if config.allows(.voice), let s = phoneStart, t - s >= Self.voiceHoldTime, t - lastVoice > 2.5 {
                 lastVoice = t
                 sink?.activateVoice()
+            }
+        case .zoom:
+            guard let base = zoomBase, let gap = lastMetrics?.thumbIndex, t - lastZoom > 0.12 else { break }
+            if gap - base > Self.zoomStep {
+                zoomBase = base + Self.zoomStep
+                lastZoom = t
+                sink?.perform(.zoomIn)
+            } else if base - gap > Self.zoomStep {
+                zoomBase = base - Self.zoomStep
+                lastZoom = t
+                sink?.perform(.zoomOut)
             }
         case .fist, .pinchMiddle:
             break // Zeiger bleibt stehen

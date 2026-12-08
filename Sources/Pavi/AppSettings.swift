@@ -29,6 +29,29 @@ final class AppSettings: ObservableObject {
     /// Pinch-Schwelle (relativ zur Handgröße).
     @Published var pinchThreshold: Double { didSet { d.set(pinchThreshold, forKey: "pinchThreshold") } }
     @Published var showDebug: Bool { didSet { d.set(showDebug, forKey: "showDebug") } }
+    /// Ergebnis der Gesten-Kalibrierung (0 = nicht kalibriert, Standardwerte).
+    @Published var calibExtended: Double { didSet { d.set(calibExtended, forKey: "calibExtended") } }
+    @Published var calibFolded: Double { didSet { d.set(calibFolded, forKey: "calibFolded") } }
+    @Published var calibThumbOut: Double { didSet { d.set(calibThumbOut, forKey: "calibThumbOut") } }
+    var isCalibrated: Bool { calibExtended > 0 && calibFolded > 0 }
+
+    func applyCalibration(_ t: PoseThresholds) {
+        calibExtended = Double(t.extended)
+        calibFolded = Double(t.folded)
+        calibThumbOut = Double(t.thumbOut)
+        pinchThreshold = Double(t.pinchEnter)
+    }
+
+    func resetCalibration() {
+        calibExtended = 0
+        calibFolded = 0
+        calibThumbOut = 0
+        pinchThreshold = Double(PoseThresholds().pinchEnter)
+    }
+
+    // Allgemein
+    /// Pavi beim Anmelden automatisch starten.
+    @Published var launchAtLogin: Bool { didSet { d.set(launchAtLogin, forKey: "launchAtLogin") } }
 
     // Sprache
     /// So spricht Pavi dich an.
@@ -38,6 +61,8 @@ final class AppSettings: ObservableObject {
     @Published var silenceTimeout: Double { didSet { d.set(silenceTimeout, forKey: "silenceTimeout") } }
     @Published var speechRate: Double { didSet { d.set(speechRate, forKey: "speechRate") } }
     @Published var voiceIdentifier: String { didSet { d.set(voiceIdentifier, forKey: "voiceIdentifier") } }
+    /// Während Pavi spricht/denkt auf „Stopp“ und „Hey Pavi …“ hören.
+    @Published var bargeIn: Bool { didSet { d.set(bargeIn, forKey: "bargeIn") } }
 
     // Claude Code
     @Published var claudePath: String { didSet { d.set(claudePath, forKey: "claudePath") } }
@@ -74,6 +99,10 @@ final class AppSettings: ObservableObject {
         }
         pinchThreshold = dbl("pinchThreshold", 0.30)
         showDebug = bool("showDebug", false)
+        calibExtended = dbl("calibExtended", 0)
+        calibFolded = dbl("calibFolded", 0)
+        calibThumbOut = dbl("calibThumbOut", 0)
+        launchAtLogin = bool("launchAtLogin", true)
 
         voiceEnabled = bool("voiceEnabled", true)
         userName = str("userName", Self.systemFirstName())
@@ -81,6 +110,7 @@ final class AppSettings: ObservableObject {
         silenceTimeout = dbl("silenceTimeout", 1.4)
         speechRate = dbl("speechRate", 0.5)
         voiceIdentifier = str("voiceIdentifier", "")
+        bargeIn = bool("bargeIn", true)
 
         claudePath = str("claudePath", "")
         claudeModel = str("claudeModel", "sonnet")
@@ -98,6 +128,11 @@ final class AppSettings: ObservableObject {
         c.disabled = Set(disabledGestures.compactMap(GestureFeature.init(rawValue:)))
         c.thresholds.pinchEnter = CGFloat(pinchThreshold)
         c.thresholds.pinchExit = CGFloat(pinchThreshold + 0.12)
+        if isCalibrated {
+            c.thresholds.extended = CGFloat(calibExtended)
+            c.thresholds.folded = CGFloat(calibFolded)
+            if calibThumbOut > 0 { c.thresholds.thumbOut = CGFloat(calibThumbOut) }
+        }
         c.screenBounds = SystemInput.screenBounds()
         return c
     }

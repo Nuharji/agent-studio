@@ -13,6 +13,7 @@ struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var permissions: Permissions
     @ObservedObject var locator: ClaudeLocator
+    var calibrate: () -> Void = {}
     var testVoice: () -> Void
 
     var body: some View {
@@ -39,6 +40,7 @@ struct SettingsView: View {
                 permissionRow("Mikrofon", "für den Sprachassistenten", permissions.microphone, .microphone)
                 permissionRow("Spracherkennung", "Sprache → Text (auf dem Gerät)", permissions.speech, .speech)
                 permissionRow("Bedienungshilfen", "um Maus & Tastatur zu steuern", permissions.accessibility, .accessibility)
+                permissionRow("Bildschirmaufnahme (optional)", "für „Hey Pavi, was steht hier?“", permissions.screen, .screen)
                 HStack {
                     Button("Erneut anfragen") { permissions.requestAll {} }
                     Button("Status aktualisieren") { permissions.refresh() }
@@ -48,6 +50,7 @@ struct SettingsView: View {
                 Toggle("Gestensteuerung (⌃⌥G)", isOn: $settings.gesturesEnabled)
                 Toggle("Sprachassistent hört auf „Hey Pavi“ / „Hey Claude“", isOn: $settings.voiceEnabled)
                 Toggle("Kamerabild mit Hand-Skelett anzeigen", isOn: $settings.showPreview)
+                Toggle("Beim Anmelden automatisch starten", isOn: $settings.launchAtLogin)
             }
             Section("Tastenkürzel") {
                 LabeledContent("Sprachassistent jetzt / Sprechen stoppen", value: "⌃⌥ Leertaste")
@@ -73,6 +76,17 @@ struct SettingsView: View {
 
     private var gestures: some View {
         Form {
+            Section("Kalibrierung") {
+                HStack {
+                    Text(settings.isCalibrated ? "Auf deine Hand eingestellt ✓" : "Noch nicht kalibriert – Standardwerte")
+                        .foregroundStyle(settings.isCalibrated ? .primary : .secondary)
+                    Spacer()
+                    if settings.isCalibrated { Button("Zurücksetzen") { settings.resetCalibration() } }
+                    Button(settings.isCalibrated ? "Neu kalibrieren …" : "Kalibrieren …", action: calibrate)
+                }
+                Text("Misst deine Hand in vier Haltungen und stellt die Erkennung darauf ein. Auch per Sprache: „Hey Pavi, kalibrieren“.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Zeiger") {
                 slider("Zeigertempo", value: $settings.activeArea, in: 0.2...0.8, left: "schnell", right: "präzise")
                 slider("Glättung", value: $settings.smoothing, in: 0.2...3.0, left: "ruhig", right: "direkt")
@@ -97,7 +111,8 @@ struct SettingsView: View {
                 Text("""
                 ✋ Hand bewegen → Zeiger · 👌 Daumen+Zeigefinger → Klick (2× = Doppelklick, halten+bewegen = Ziehen) · \
                 Daumen+Mittelfinger → Rechtsklick · ✌️ Zwei Finger bewegen → Scrollen · ✊ Faust → Zeiger anhalten · \
-                🖐 schnell links/rechts wischen → Schreibtisch wechseln, nach oben → Mission Control · 🤙 halten → Sprachassistent
+                🖐 schnell links/rechts wischen → Schreibtisch wechseln, nach oben → Mission Control · 🤙 halten → Sprachassistent · \
+                👆 „L“ (Daumen abgespreizt, Zeigefinger gestreckt): Abstand vergrößern → hineinzoomen (⌘+), verkleinern → herauszoomen (⌘−)
                 """).font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -126,6 +141,9 @@ struct SettingsView: View {
                 TextField("Zusätzliche Weckwörter (mit Komma getrennt)", text: $settings.extraWakeWords)
                 slider("Pause bis Kommando-Ende", value: $settings.silenceTimeout, in: 0.8...3.0, left: "kurz", right: "lang")
                 Text("Standard: „Hey Pavi“, „Hey Claude“ (auch „Hallo …“, „Okay …“). Zusätzlich: 🤙-Geste oder ⌃⌥ Leertaste.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Unterbrechen: während Pavi spricht auf „Stopp“ und „Hey Pavi …“ hören", isOn: $settings.bargeIn)
+                Text("Am besten mit Kopfhörern – über Lautsprecher hört das Mikrofon Pavi selbst mit (das eigene Echo wird herausgefiltert).")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Stimme") {

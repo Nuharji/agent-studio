@@ -18,6 +18,8 @@ let package = Package(
                 .linkedFramework("Vision"),
                 .linkedFramework("Speech"),
                 .linkedFramework("Carbon"),
+                .linkedFramework("ScreenCaptureKit"),
+                .linkedFramework("ServiceManagement"),
             ]
         ),
         .testTarget(name: "PaviCoreTests", dependencies: ["PaviCore"]),

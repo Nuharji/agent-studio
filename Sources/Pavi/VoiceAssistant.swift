@@ -33,6 +33,7 @@ final class VoiceAssistant: ObservableObject {
     var onGestures: ((Bool) -> Void)?
     var onVoiceEnabled: ((Bool) -> Void)?
     var onPreview: ((Bool) -> Void)?
+    var onCalibrate: (() -> Void)?
 
     private let settings: AppSettings
     private let listener = SpeechListener()
@@ -40,7 +41,9 @@ final class VoiceAssistant: ObservableObject {
     private let claude = ClaudeRunner()
     private var matcher = WakeWordMatcher()
 
-    private enum Mode { case wake, command(direct: Bool) }
+    /// wake: wartet auf „Hey Pavi“ · command: nimmt ein Kommando auf ·
+    /// bargeIn: hört während Pavi denkt/spricht auf „Stopp“ oder „Hey Pavi …“ · busy: ignoriert alles
+    private enum Mode { case wake, command(direct: Bool), bargeIn, busy }
     private var mode: Mode = .wake
     private var wakeEnabled = false
     private var authorized = false
@@ -53,6 +56,13 @@ final class VoiceAssistant: ObservableObject {
     private var wakeRestart: Timer?
     private var claudeDone = true
     private var spokeSomething = false
+    /// Alles, was Pavi in der laufenden Antwort gesagt hat – zum Herausfiltern des eigenen Echos.
+    private var spokenText = ""
+    /// Zerlegt Claudes Text, während er noch geschrieben wird, in fertige Sätze.
+    private var streamer = SentenceStreamer()
+    private var gotDeltas = false
+    /// Zählt Claude-Anfragen hoch, damit Rückmeldungen abgebrochener Anfragen ignoriert werden.
+    private var askGeneration = 0
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -102,10 +112,25 @@ final class VoiceAssistant: ObservableObject {
     }
 
     func stopEverything() {
-        claude.cancel()
+        cancelClaude()
         speaker.stop()
-        claudeDone = true
         goIdle()
+    }
+
+    private func cancelClaude() {
+        askGeneration += 1
+        claude.cancel()
+        claudeDone = true
+        activity = ""
+    }
+
+    /// Spricht und merkt sich den Text (für die Echo-Erkennung beim Unterbrechen).
+    private func speak(_ text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        spokenText += " " + text
+        spokeSomething = true
+        state = .speaking
+        speaker.say(text)
     }
 
     // MARK: - Zuhören
@@ -184,6 +209,40 @@ final class VoiceAssistant: ObservableObject {
                 transcript = cmd
                 lastChange = Date()
             }
+        case .bargeIn:
+            heardWhileWaiting = String(text.suffix(80))
+            switch InterruptDetector.check(heard: text, speaking: spokenText, matcher: matcher) {
+            case .stop?:
+                NSSound(named: "Pop")?.play()
+                stopEverything()
+            case .command(let cmd)?:
+                speaker.stop()
+                cancelClaude()
+                startCommand(direct: false)
+                commandText = cmd
+                transcript = cmd
+                lastChange = Date()
+            case nil:
+                break
+            }
+        case .busy:
+            break
+        }
+    }
+
+    /// Während Pavi denkt oder spricht weiter zuhören, um unterbrechen zu können.
+    private func startBargeIn() {
+        guard settings.bargeIn, authorized else { listener.stop(); mode = .busy; return }
+        if case .bargeIn = mode, listener.isRunning { return }
+        mode = .bargeIn
+        heardSoFar.reset()
+        do { try listener.start() } catch { mode = .busy; return }
+        wakeRestart?.invalidate()
+        // Erkennung regelmäßig frisch starten, damit altes Echo nicht stehen bleibt.
+        wakeRestart = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            guard let self, case .bargeIn = self.mode else { return }
+            self.heardSoFar.reset()
+            try? self.listener.start()
         }
     }
 
@@ -210,6 +269,15 @@ final class VoiceAssistant: ObservableObject {
                 guard let self, case .wake = self.mode, self.state == .waiting else { return }
                 self.goIdle()
             }
+        case .bargeIn:
+            guard state == .thinking || state == .speaking else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, case .bargeIn = self.mode, self.state == .thinking || self.state == .speaking else { return }
+                self.heardSoFar.reset()
+                try? self.listener.start()
+            }
+        case .busy:
+            break
         case .command:
             let hasText = !commandText.trimmingCharacters(in: .whitespaces).isEmpty
             if hasText {
@@ -226,9 +294,10 @@ final class VoiceAssistant: ObservableObject {
 
     private func finishCommand() {
         tick?.invalidate(); tick = nil
-        listener.stop()
+        // Mikrofon bleibt für das Unterbrechen an, Eingaben werden bis dahin ignoriert.
+        if !settings.bargeIn { listener.stop() }
         let text = commandText.trimmingCharacters(in: .whitespacesAndNewlines)
-        mode = .wake
+        mode = .busy
         guard !text.isEmpty else { goIdle(); return }
         transcript = text
         NSSound(named: "Pop")?.play()
@@ -272,8 +341,15 @@ final class VoiceAssistant: ObservableObject {
         case .key(let name):
             goIdle()
             if let code = KeyNames.code(for: name) { SystemInput.keyTap(code) }
+        case .calibrate:
+            goIdle()
+            onCalibrate?()
         case .ask(let text):
-            askClaude(text)
+            if ScreenIntent.refersToScreen(text) {
+                askAboutScreen(text)
+            } else {
+                askClaude(text)
+            }
         }
     }
 
@@ -283,60 +359,107 @@ final class VoiceAssistant: ObservableObject {
 
     private func reply(_ text: String) {
         response = text
+        spokenText = ""
         claudeDone = true
-        state = .speaking
-        speaker.say(text)
+        speak(text)
+        startBargeIn()
     }
 
-    private func askClaude(_ text: String) {
+    /// „Was steht hier?“ – Bildschirmfoto machen und Claude mitgeben.
+    private func askAboutScreen(_ text: String) {
+        guard ScreenCapture.hasPermission else {
+            ScreenCapture.requestPermission()
+            reply("Dafür brauche ich die Berechtigung Bildschirmaufnahme\(n). Erlaube Pavi in den Systemeinstellungen unter Datenschutz, Bildschirm- und Audioaufnahme, und starte Pavi danach neu.")
+            return
+        }
+        state = .thinking
+        activity = "Schaue auf den Bildschirm …"
+        let gen = askGeneration
+        ScreenCapture.captureScreenUnderMouse { [weak self] result in
+            guard let self, gen == self.askGeneration else { return }
+            switch result {
+            case .success(let url):
+                let prompt = """
+                \(text)
+
+                [Pavi hat dafür gerade ein Bildschirmfoto vom Bildschirm des Nutzers gemacht: \(url.path)
+                Sieh es dir mit dem Read-Werkzeug an und beziehe deine Antwort darauf. Erwähne den Dateipfad nicht.]
+                """
+                self.askClaude(prompt, extraDir: url.deletingLastPathComponent().path)
+            case .failure(let error):
+                self.errorMessage = error.localizedDescription
+                self.reply("Ich konnte kein Bildschirmfoto machen\(self.n).")
+            }
+        }
+    }
+
+    private func askClaude(_ text: String, extraDir: String? = nil) {
         guard let exe = ClaudeRunner.locate(custom: settings.claudePath) else {
             errorMessage = ClaudeRunner.RunnerError.notFound.localizedDescription
             reply("Ich finde Claude Code nicht\(n). Bitte trag den Pfad in den Einstellungen ein.")
             return
         }
+        askGeneration += 1
+        let gen = askGeneration
         state = .thinking
         response = ""
         activity = ""
         claudeDone = false
         spokeSomething = false
-        let opts = ClaudeRunner.Options(executable: exe, model: settings.claudeModel, workDir: settings.claudeWorkDir,
-                                        allowedTools: settings.claudeAllowedTools, fullAccess: settings.claudeFullAccess,
+        spokenText = ""
+        streamer = SentenceStreamer()
+        gotDeltas = false
+        startBargeIn()
+        var tools = settings.claudeAllowedTools
+        if extraDir != nil && !tools.split(separator: ",").contains(where: { $0.trimmingCharacters(in: .whitespaces) == "Read" }) {
+            tools += tools.isEmpty ? "Read" : ",Read"
+        }
+        var opts = ClaudeRunner.Options(executable: exe, model: settings.claudeModel, workDir: settings.claudeWorkDir,
+                                        allowedTools: tools, fullAccess: settings.claudeFullAccess,
                                         userName: settings.trimmedName)
+        if let extraDir { opts.extraDirs = [extraDir] }
         claude.ask(text, options: opts, onEvent: { [weak self] event in
-            guard let self else { return }
+            guard let self, gen == self.askGeneration else { return }
             switch event {
+            case .textDelta(let s):
+                // Satz für Satz vorlesen, während Claude noch schreibt.
+                self.gotDeltas = true
+                self.response += s
+                for sentence in self.streamer.append(s) { self.speak(SpeechText.clean(sentence)) }
+            case .blockEnd:
+                if let rest = self.streamer.flush() { self.speak(SpeechText.clean(rest)) }
+                if !self.response.isEmpty && !self.response.hasSuffix("\n") { self.response += "\n" }
             case .assistantText(let s):
+                // Nur nötig, falls keine Teilstücke kamen (ältere Claude-Code-Versionen).
+                guard !self.gotDeltas else { break }
                 let clean = SpeechText.clean(s)
                 self.response += (self.response.isEmpty ? "" : "\n") + clean
-                self.spokeSomething = true
-                self.state = .speaking
-                self.speaker.say(clean)
+                self.speak(clean)
             case .toolUse(let name):
                 self.activity = "Benutzt \(name) …"
             case .result(let text, _, let isError):
                 self.activity = ""
+                if let rest = self.streamer.flush() { self.speak(SpeechText.clean(rest)) }
                 if isError {
                     self.response = text
-                    self.state = .speaking
-                    self.speaker.say("Da ist etwas schiefgelaufen\(self.n).")
+                    self.speak("Da ist etwas schiefgelaufen\(self.n).")
                 } else if !self.spokeSomething && !text.isEmpty {
                     let clean = SpeechText.clean(text)
                     self.response = clean
-                    self.state = .speaking
-                    self.speaker.say(clean)
+                    self.speak(clean)
                 }
+                self.response = self.response.trimmingCharacters(in: .whitespacesAndNewlines)
             case .sessionStarted:
                 break
             }
         }, onFinish: { [weak self] error in
-            guard let self else { return }
+            guard let self, gen == self.askGeneration else { return }
             self.claudeDone = true
             self.activity = ""
             if let error {
                 self.errorMessage = error
                 self.response = error
-                self.state = .speaking
-                self.speaker.say("Tut mir leid\(self.n), Claude Code hat nicht geantwortet.")
+                self.speak("Tut mir leid\(self.n), Claude Code hat nicht geantwortet.")
             } else if !self.speaker.isSpeaking {
                 self.goIdle()
             }

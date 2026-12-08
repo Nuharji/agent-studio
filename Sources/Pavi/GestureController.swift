@@ -14,6 +14,19 @@ final class GestureController: ObservableObject {
     private let engine = GestureEngine()
     private var lastPublish = 0.0
     private var lastHadHand = false
+    /// Nur auf der Kamera-Queue lesen.
+    private var measureOnly = false
+
+    /// Während der Kalibrierung: nur messen, keine Maus- oder Tastaturaktionen.
+    var calibrating = false {
+        didSet {
+            let on = calibrating
+            tracker.queue.async {
+                self.measureOnly = on
+                self.engine.reset()
+            }
+        }
+    }
 
     init() {
         engine.sink = input
@@ -22,7 +35,13 @@ final class GestureController: ObservableObject {
 
     /// Läuft auf der Kamera-Queue.
     private func handle(_ frame: HandFrame?, t: Double) {
-        let s = engine.update(frame, t: t)
+        let s: GestureStatus
+        if measureOnly {
+            s = GestureStatus(handVisible: frame != nil, pose: nil, rawPose: nil, dragging: false,
+                              metrics: frame.flatMap(HandMetrics.init))
+        } else {
+            s = engine.update(frame, t: t)
+        }
         let hasHand = frame != nil
         // Oberfläche höchstens ~30× pro Sekunde aktualisieren.
         guard t - lastPublish > 1.0 / 30.0 || hasHand != lastHadHand else { return }

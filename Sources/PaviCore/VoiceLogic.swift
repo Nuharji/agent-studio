@@ -66,6 +66,7 @@ public enum LocalCommand: Equatable, Sendable {
     case voice(Bool)         // Spracherkennung (Weckwort) an/aus
     case allFeatures(Bool)   // beides
     case preview(Bool)       // Kamerabild im HUD zeigen / minimieren
+    case calibrate           // Gesten-Kalibrierung öffnen
     case openApp(String)
     case type(String)
     case key(String)
@@ -130,6 +131,7 @@ public enum CommandParser {
         if lower.contains("neues gespräch") || lower.contains("neue unterhaltung") || lower == "vergiss alles" || lower.contains("neuer chat") {
             return .newConversation
         }
+        if lower.contains("kalibrier") && lower.split(separator: " ").count <= 5 { return .calibrate }
         if let preview = parsePreview(lower) { return preview }
         if let toggle = parseToggle(lower) { return toggle }
 
@@ -195,6 +197,10 @@ public enum ClaudeEvent: Equatable, Sendable {
     case assistantText(String)
     case toolUse(name: String)
     case result(text: String, sessionId: String?, isError: Bool)
+    /// Teilstück einer Antwort, während Claude noch schreibt (--include-partial-messages).
+    case textDelta(String)
+    /// Ein Textblock ist fertig geschrieben.
+    case blockEnd
 }
 
 public enum ClaudeStreamParser {
@@ -208,6 +214,13 @@ public enum ClaudeStreamParser {
             if (obj["subtype"] as? String) == "init", let id = obj["session_id"] as? String {
                 return [.sessionStarted(id: id)]
             }
+        case "stream_event":
+            guard let event = obj["event"] as? [String: Any], let kind = event["type"] as? String else { return [] }
+            if kind == "content_block_delta", let delta = event["delta"] as? [String: Any],
+               (delta["type"] as? String) == "text_delta", let text = delta["text"] as? String {
+                return [.textDelta(text)]
+            }
+            if kind == "content_block_stop" { return [.blockEnd] }
         case "assistant":
             guard let msg = obj["message"] as? [String: Any],
                   let content = msg["content"] as? [[String: Any]] else { return [] }
@@ -364,5 +377,109 @@ public struct TranscriptAccumulator: Sendable {
         if a.isEmpty { return b }
         if b.isEmpty { return a }
         return a + " " + b
+    }
+}
+
+
+// MARK: - Vorlesen, während Claude noch schreibt
+
+/// Sammelt Textstücke und gibt fertige Sätze heraus, sobald sie vollständig sind.
+public struct SentenceStreamer: Sendable {
+    private var buffer = ""
+    /// Abkürzungen, nach denen ein Punkt keinen Satz beendet.
+    private static let abbreviations: Set<String> = ["z", "b", "bzw", "ca", "usw", "d", "h", "nr", "u", "a", "ggf",
+                                                     "evtl", "inkl", "dr", "str", "vgl", "etc", "min", "max", "ggü"]
+
+    public init() {}
+
+    public mutating func append(_ text: String) -> [String] {
+        buffer += text
+        var out: [String] = []
+        var start = buffer.startIndex
+        var i = buffer.startIndex
+        while i < buffer.endIndex {
+            let c = buffer[i]
+            let next = buffer.index(after: i)
+            let isEnd: Bool
+            if c == "\n" {
+                isEnd = true
+            } else if ".!?".contains(c), next < buffer.endIndex, buffer[next].isWhitespace {
+                isEnd = c != "." || !Self.isAbbreviationOrNumber(buffer[start..<i])
+            } else {
+                isEnd = false
+            }
+            if isEnd {
+                let sentence = buffer[start...i].trimmingCharacters(in: .whitespacesAndNewlines)
+                if !sentence.isEmpty { out.append(sentence) }
+                start = next
+            }
+            i = next
+        }
+        buffer = String(buffer[start...])
+        return out
+    }
+
+    /// Rest ausgeben (am Ende eines Textblocks).
+    public mutating func flush() -> String? {
+        let rest = buffer.trimmingCharacters(in: .whitespacesAndNewlines)
+        buffer = ""
+        return rest.isEmpty ? nil : rest
+    }
+
+    private static func isAbbreviationOrNumber(_ before: Substring) -> Bool {
+        guard let last = before.split(whereSeparator: { $0 == " " || $0 == "\n" }).last else { return false }
+        if last.allSatisfy(\.isNumber) { return true }               // „3. Mai“
+        let word = last.lowercased().split(separator: ".").last.map(String.init) ?? ""
+        return abbreviations.contains(word)
+    }
+}
+
+// MARK: - Fragen zum Bildschirm
+
+public enum ScreenIntent {
+    private static let phrases = [
+        "bildschirm", "screen", "was steht hier", "was steht da", "was ist das hier", "was ist das da", "was siehst du",
+        "schau dir das an", "guck dir das an", "schau mal hier", "guck mal hier", "lies das vor", "lies mir das vor",
+        "lies vor", "diese seite", "dieser seite", "dieses fenster", "diesem fenster", "diesen text", "dieser text",
+        "diesem text", "das hier", "hier zu sehen", "markierte", "markierten", "diese fehlermeldung", "diese mail",
+        "diese e-mail", "dieses bild", "dieses dokument", "auf der seite", "im fenster",
+    ]
+
+    /// Bezieht sich die Frage auf das, was gerade zu sehen ist?
+    public static func refersToScreen(_ text: String) -> Bool {
+        let t = WakeWordMatcher.normalize(text)
+        return phrases.contains { t.contains($0) }
+    }
+}
+
+// MARK: - Unterbrechen, während Pavi spricht
+
+public enum Interruption: Equatable, Sendable {
+    case stop
+    /// „Hey Pavi …“ – mit dem Rest als neuem Befehl (kann leer sein).
+    case command(String)
+}
+
+public enum InterruptDetector {
+    static let stopPhrases = ["stopp", "stop", "sei still", "hör auf", "aufhören", "ruhe bitte", "pavi stopp", "danke das reicht"]
+
+    /// - Parameters:
+    ///   - heard: was das Mikrofon gerade hört (kann Pavis eigene Stimme aus dem Lautsprecher enthalten)
+    ///   - speaking: was Pavi gerade sagt – Wörter daraus gelten als Echo und lösen nichts aus
+    public static func check(heard: String, speaking: String, matcher: WakeWordMatcher) -> Interruption? {
+        let h = WakeWordMatcher.normalize(heard)
+        let own = WakeWordMatcher.normalize(speaking)
+        if let cmd = matcher.command(in: h), matcher.command(in: own) == nil {
+            return .command(cmd)
+        }
+        for phrase in stopPhrases where containsWords(h, phrase) && !containsWords(own, phrase) {
+            return .stop
+        }
+        return nil
+    }
+
+    private static func containsWords(_ text: String, _ phrase: String) -> Bool {
+        let pattern = "\\b" + NSRegularExpression.escapedPattern(for: phrase) + "\\b"
+        return text.range(of: pattern, options: .regularExpression) != nil
     }
 }

@@ -10,6 +10,8 @@ final class Permissions: ObservableObject {
     @Published private(set) var microphone = false
     @Published private(set) var speech = false
     @Published private(set) var accessibility = false
+    /// Optional: nur für „Was steht hier?“.
+    @Published private(set) var screen = false
 
     var allGranted: Bool { camera && microphone && speech && accessibility }
     var voiceReady: Bool { microphone && speech }
@@ -19,6 +21,7 @@ final class Permissions: ObservableObject {
         microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         speech = SFSpeechRecognizer.authorizationStatus() == .authorized
         accessibility = AXIsProcessTrusted()
+        screen = CGPreflightScreenCaptureAccess()
     }
 
     /// Fragt alle noch nicht entschiedenen Berechtigungen nacheinander ab.
@@ -59,6 +62,7 @@ final class Permissions: ObservableObject {
         case microphone = "Privacy_Microphone"
         case speech = "Privacy_SpeechRecognition"
         case accessibility = "Privacy_Accessibility"
+        case screen = "Privacy_ScreenCapture"
     }
 
     static func open(_ pane: Pane) {

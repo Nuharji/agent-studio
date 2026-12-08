@@ -4,7 +4,7 @@ import Combine
 import PaviCore
 import SwiftUI
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     let settings = AppSettings.shared
     let permissions = Permissions()
     lazy var gestures = GestureController()
@@ -13,6 +13,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var hud: HUDPanel!
     private var settingsWindow: NSWindow?
+    private var calibrationWindow: NSWindow?
+    private lazy var calibration = CalibrationModel(gestures: gestures, settings: settings)
+    /// Zuletzt an macOS übergebener Autostart-Wunsch.
+    private var appliedLoginItem: Bool?
     private var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -29,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         voice.onGestures = { [weak self] on in self?.settings.gesturesEnabled = on }
         voice.onVoiceEnabled = { [weak self] on in self?.settings.voiceEnabled = on }
         voice.onPreview = { [weak self] on in self?.settings.showPreview = on }
+        voice.onCalibrate = { [weak self] in self?.showCalibration() }
+        calibration.onEnd = { [weak self] in self?.apply() }
 
         // Einstellungen live übernehmen.
         settings.objectWillChange
@@ -82,7 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Einstellungen + Berechtigungen → laufende Dienste.
     private func apply() {
         gestures.apply(settings)
-        if settings.gesturesEnabled && permissions.camera {
+        if gestures.calibrating {
+            // Kalibrierung braucht die Kamera, unabhängig vom Schalter.
+        } else if settings.gesturesEnabled && permissions.camera {
             gestures.start()
             gestures.errorMessage = permissions.accessibility ? nil
                 : "Bedienungshilfen-Berechtigung fehlt – Pavi kann die Maus noch nicht steuern."
@@ -91,6 +99,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             gestures.errorMessage = settings.gesturesEnabled && !permissions.camera ? "Kamera-Berechtigung fehlt." : nil
         }
         voice.configure(wakeEnabled: settings.voiceEnabled, authorized: permissions.voiceReady)
+        if appliedLoginItem != settings.launchAtLogin {
+            appliedLoginItem = settings.launchAtLogin
+            if let error = LoginItem.set(settings.launchAtLogin) { NSLog("Pavi Autostart: \(error)") }
+        }
         updateIcon()
     }
 
@@ -127,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         g.state = settings.gesturesEnabled ? .on : .off
         menu.addItem(g)
         menu.addItem(gestureTogglesItem())
+        menu.addItem(item(settings.isCalibrated ? "Gesten neu kalibrieren …" : "Gesten kalibrieren …", #selector(openCalibration)))
         let v = item("Auf „Hey Pavi“ hören", #selector(toggleVoice))
         v.state = settings.voiceEnabled ? .on : .off
         menu.addItem(v)
@@ -138,6 +151,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Neues Gespräch", #selector(newConversation)))
         menu.addItem(item("Stopp", #selector(stopVoice)))
         menu.addItem(.separator())
+        let login = item("Beim Anmelden starten", #selector(toggleLoginItem))
+        login.state = settings.launchAtLogin ? .on : .off
+        menu.addItem(login)
         menu.addItem(item("Einstellungen …", #selector(openSettings), key: ","))
         menu.addItem(item("Pavi beenden", #selector(quit), key: "q"))
     }
@@ -198,11 +214,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func newConversation() { voice.newConversation() }
     @objc private func stopVoice() { voice.stopEverything() }
     @objc private func openSettings() { showSettings() }
+    @objc private func openCalibration() { showCalibration() }
+    @objc private func toggleLoginItem() { settings.launchAtLogin.toggle() }
+
+    func showCalibration() {
+        if calibrationWindow == nil {
+            let view = CalibrationView(model: calibration, gestures: gestures, settings: settings) { [weak self] in
+                self?.calibrationWindow?.close()
+            }
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            w.title = "Pavi – Gesten kalibrieren"
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            w.center()
+            calibrationWindow = w
+        }
+        if !permissions.camera {
+            permissions.requestCamera { [weak self] in self?.apply() }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        calibrationWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if (notification.object as? NSWindow) === calibrationWindow, calibration.phase != .intro || gestures.calibrating {
+            calibration.end()
+        }
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 
     private func showSettings() {
         if settingsWindow == nil {
-            let view = SettingsView(settings: settings, permissions: permissions, locator: ClaudeLocator()) { [weak self] in
+            let view = SettingsView(settings: settings, permissions: permissions, locator: ClaudeLocator(),
+                                    calibrate: { [weak self] in self?.showCalibration() }) { [weak self] in
                 let s = Speaker()
                 s.rate = Float(self?.settings.speechRate ?? 0.52)
                 s.voiceIdentifier = self?.settings.voiceIdentifier ?? ""

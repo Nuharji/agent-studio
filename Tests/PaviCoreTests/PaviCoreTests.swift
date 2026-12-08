@@ -207,6 +207,39 @@ func feed(_ e: GestureEngine, _ f: (Int) -> HandFrame?, from start: Int = 0, cou
     #expect(r.events == ["down-left-1", "up-left-1"]) // Klick ja, Ziehen nein
 }
 
+/// „L“-Hand: Zeigefinger gestreckt, Daumen abgespreizt; k = 1 weit offen … 0 Daumen an der Zeigefingerspitze.
+func zoomHand(_ k: CGFloat) -> HandFrame {
+    var f = makeHand(middle: .folded, ring: .folded, little: .folded, thumb: "out")
+    f.points[.thumbTip] = CGPoint(x: 0.44 - 0.16 * k, y: 0.40 + 0.22 * k)
+    f.points[.thumbIP] = CGPoint(x: 0.40 - 0.04 * k, y: 0.62)
+    return f
+}
+
+@Test func zoomGesture() {
+    #expect(pose(zoomHand(1)) == .zoom)
+    let (e, r) = engine()
+    var t = 0.0
+    feed(e, { _ in makeHand() }, count: 5, t0: &t)
+    feed(e, { _ in zoomHand(0.7) }, count: 5, t0: &t)
+    feed(e, { i in zoomHand(0.7 + 0.03 * CGFloat(i)) }, count: 10, t0: &t)   // öffnen → hineinzoomen
+    let zoomIns = r.actions.filter { $0 == .zoomIn }.count
+    #expect(zoomIns >= 1)
+    feed(e, { i in zoomHand(1.0 - 0.06 * CGFloat(i)) }, count: 17, t0: &t)   // schließen → herauszoomen …
+    feed(e, { _ in makeHand(middle: .folded, ring: .folded, little: .folded, thumb: "pinchIndex") }, count: 6, t0: &t)
+    #expect(r.actions.contains(.zoomOut))
+    #expect(!r.events.contains { $0.hasPrefix("down") })   // … und am Ende kein Klick
+    #expect(r.moves.count < 12)                             // Zeiger bleibt beim Zoomen weitgehend stehen
+}
+
+@Test func zoomDisabledActsAsPointer() {
+    let (e, r) = engine()
+    e.config.disabled = [.zoom]
+    var t = 0.0
+    feed(e, { i in zoomHand(0.6 + 0.04 * CGFloat(i)) }, count: 15, t0: &t)
+    #expect(r.actions.isEmpty)
+    #expect(e.stablePose == .pointer)
+}
+
 @Test func filterSmoothsJitter() {
     var f = OneEuroFilter(minCutoff: 1, beta: 0)
     var out: [Double] = []
@@ -301,6 +334,60 @@ func feed(_ e: GestureEngine, _ f: (Int) -> HandFrame?, from start: Int = 0, cou
     #expect(acc.text == "Öffne Safari und such nach Pizza")
     acc.reset()
     #expect(acc.text == "")
+}
+
+@Test func streamsSentences() {
+    var s = SentenceStreamer()
+    #expect(s.append("Hallo Jam") == [])
+    #expect(s.append("ie! Morgen wird es z. B. am 3. Mai son") == ["Hallo Jamie!"])
+    #expect(s.append("nig. Noch") == ["Morgen wird es z. B. am 3. Mai sonnig."])
+    #expect(s.append(" was?\nJa") == ["Noch was?"])
+    #expect(s.flush() == "Ja")
+    #expect(s.flush() == nil)
+}
+
+@Test func parsesPartialMessages() {
+    #expect(ClaudeStreamParser.parse(line: #"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hal"}}}"#) == [.textDelta("Hal")])
+    #expect(ClaudeStreamParser.parse(line: #"{"type":"stream_event","event":{"type":"content_block_stop","index":0}}"#) == [.blockEnd])
+    #expect(ClaudeStreamParser.parse(line: #"{"type":"stream_event","event":{"type":"message_start"}}"#).isEmpty)
+}
+
+@Test func screenQuestions() {
+    #expect(ScreenIntent.refersToScreen("Was steht hier?"))
+    #expect(ScreenIntent.refersToScreen("Fasse diese Seite zusammen"))
+    #expect(ScreenIntent.refersToScreen("Was ist auf meinem Bildschirm"))
+    #expect(ScreenIntent.refersToScreen("Erklär mir diese Fehlermeldung"))
+    #expect(!ScreenIntent.refersToScreen("Wie spät ist es"))
+    #expect(!ScreenIntent.refersToScreen("Öffne Safari"))
+}
+
+@Test func interruptions() {
+    let w = WakeWordMatcher()
+    let speaking = "Morgen wird es sonnig, Jamie. Halt dich warm."
+    #expect(InterruptDetector.check(heard: "Stopp", speaking: speaking, matcher: w) == .stop)
+    #expect(InterruptDetector.check(heard: "hey pavi wie spät ist es", speaking: speaking, matcher: w) == .command("wie spät ist es"))
+    // Echo von Pavis eigener Stimme löst nichts aus – auch nicht „halt“.
+    #expect(InterruptDetector.check(heard: "morgen wird es sonnig jamie halt dich warm", speaking: speaking, matcher: w) == nil)
+    #expect(InterruptDetector.check(heard: "stopp", speaking: "Drücke dann auf Stopp.", matcher: w) == nil)
+    #expect(CommandParser.parse("Gesten kalibrieren") == .calibrate)
+}
+
+@Test func calibrationFromSamples() {
+    func m(_ hand: HandFrame) -> HandMetrics { HandMetrics(hand)! }
+    let open = Array(repeating: m(makeHand()), count: 12)
+    let fist = Array(repeating: m(makeHand(index: .folded, middle: .folded, ring: .folded, little: .folded, thumb: "in")), count: 12)
+    let pinch = Array(repeating: m(makeHand(thumb: "pinchIndex")), count: 12)
+    let phone = Array(repeating: m(makeHand(index: .folded, middle: .folded, ring: .folded, little: .extended, thumb: "out")), count: 12)
+    let r = Calibrator.calibrate([.open: open, .fist: fist, .pinch: pinch, .phone: phone])!
+    #expect(r.thresholds.folded > 0.9 && r.thresholds.folded < r.thresholds.extended && r.thresholds.extended < 2.0)
+    #expect(r.thresholds.pinchEnter > 0.15 && r.thresholds.pinchEnter < r.thresholds.pinchExit)
+    // Mit den kalibrierten Werten werden alle Posen weiter richtig erkannt.
+    let t = r.thresholds
+    #expect(PoseClassifier.classify(open[0], t: t) == .openPalm)
+    #expect(PoseClassifier.classify(fist[0], t: t) == .fist)
+    #expect(PoseClassifier.classify(pinch[0], t: t) == .pinchIndex)
+    #expect(PoseClassifier.classify(phone[0], t: t) == .phone)
+    #expect(Calibrator.calibrate([.open: open]) == nil)   // zu wenig Daten
 }
 
 @Test func parsesClaudeStream() {

@@ -56,6 +56,8 @@ final class ClaudeRunner {
         var allowedTools: String
         var fullAccess: Bool
         var userName: String = ""
+        /// Zusätzliche Ordner, auf die Claude zugreifen darf (z. B. für Bildschirmfotos).
+        var extraDirs: [String] = []
     }
 
     /// - onEvent: jedes Ereignis (Main-Thread)
@@ -75,8 +77,10 @@ final class ClaudeRunner {
                      onFinish: @escaping (String?) -> Void) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: options.executable)
-        var args = ["-p", "--output-format", "stream-json", "--verbose",
+        // --include-partial-messages: Text kommt Stück für Stück → Pavi kann schon vorlesen, während Claude schreibt.
+        var args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                     "--append-system-prompt", Self.systemPrompt(userName: options.userName)]
+        for dir in options.extraDirs { args += ["--add-dir", dir] }
         if !options.model.isEmpty { args += ["--model", options.model] }
         if options.fullAccess {
             args += ["--dangerously-skip-permissions"]

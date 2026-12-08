@@ -32,9 +32,19 @@ if let i = args.firstIndex(of: "--ask"), i + 1 < args.count {
     let opts = ClaudeRunner.Options(executable: exe, model: s.claudeModel, workDir: s.claudeWorkDir,
                                     allowedTools: s.claudeAllowedTools, fullAccess: s.claudeFullAccess,
                                     userName: s.trimmedName)
+    // Wie im Assistenten: Sätze vorlesen, sobald sie fertig geschrieben sind.
+    var streamer = SentenceStreamer()
+    let start = Date()
+    func sayLine(_ s: String) {
+        print(String(format: "🗣 %.1fs  %@", Date().timeIntervalSince(start), s))
+        if !silent { speaker.say(SpeechText.clean(s)) }
+    }
     runner.ask(question, options: opts, onEvent: { e in
-        print("→ \(e)")
-        if !silent, case .result(let text, _, _) = e { speaker.say(SpeechText.clean(text)) }
+        switch e {
+        case .textDelta(let d): streamer.append(d).forEach(sayLine)
+        case .blockEnd: if let rest = streamer.flush() { sayLine(rest) }
+        default: print(String(format: "→ %.1fs  %@", Date().timeIntervalSince(start), "\(e)"))
+        }
     }, onFinish: { err in
         if let err { print("Fehler: \(err)"); exit(1) }
         done = true

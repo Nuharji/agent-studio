@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import CoreGraphics
 import PaviCore
 
@@ -45,6 +46,9 @@ final class SystemInput: InputSink {
         case .spaceLeft: Self.keyTap(123, flags: arrow)
         case .spaceRight: Self.keyTap(124, flags: arrow)
         case .missionControl: Self.keyTap(126, flags: arrow)
+        // Tastaturbelegung nur auf dem Main-Thread abfragen (Text-Input-Services verlangen das).
+        case .zoomIn: DispatchQueue.main.async { Self.commandKey("+", fallback: 24) }
+        case .zoomOut: DispatchQueue.main.async { Self.commandKey("-", fallback: 27) }
         }
     }
 
@@ -53,6 +57,48 @@ final class SystemInput: InputSink {
     }
 
     // MARK: - Tastatur
+
+    /// ⌘ + Zeichen, unabhängig von der Tastaturbelegung (auf Deutsch liegt „+“ woanders als auf US).
+    static func commandKey(_ character: String, fallback: CGKeyCode) {
+        let (code, shift) = keyCode(for: character) ?? (fallback, false)
+        var flags: CGEventFlags = .maskCommand
+        if shift { flags.insert(.maskShift) }
+        keyTap(code, flags: flags)
+    }
+
+    private static var keyCache: [String: (CGKeyCode, Bool)] = [:]
+    private static var cachedLayoutID: String?
+
+    /// Sucht die Taste, die in der aktuellen Belegung dieses Zeichen erzeugt (ohne oder mit Umschalt). Nur Main-Thread.
+    static func keyCode(for character: String) -> (CGKeyCode, Bool)? {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let dataPtr = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        let layoutID = TISGetInputSourceProperty(source, kTISPropertyInputSourceID)
+            .map { Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue() as String }
+        if layoutID != cachedLayoutID { keyCache = [:]; cachedLayoutID = layoutID }
+        if let hit = keyCache[character] { return hit }
+
+        let data = Unmanaged<CFData>.fromOpaque(dataPtr).takeUnretainedValue() as Data
+        let result: (CGKeyCode, Bool)? = data.withUnsafeBytes { raw in
+            guard let layout = raw.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return nil }
+            for shift in [false, true] {
+                let mods: UInt32 = shift ? UInt32(shiftKey >> 8) & 0xFF : 0
+                for code in 0..<128 {
+                    var dead: UInt32 = 0
+                    var length = 0
+                    var chars = [UniChar](repeating: 0, count: 4)
+                    let status = UCKeyTranslate(layout, UInt16(code), UInt16(kUCKeyActionDown), mods, UInt32(LMGetKbdType()),
+                                                OptionBits(kUCKeyTranslateNoDeadKeysBit), &dead, 4, &length, &chars)
+                    if status == noErr, length > 0, String(utf16CodeUnits: chars, count: length) == character {
+                        return (CGKeyCode(code), shift)
+                    }
+                }
+            }
+            return nil
+        }
+        keyCache[character] = result
+        return result
+    }
 
     static func keyTap(_ code: CGKeyCode, flags: CGEventFlags = []) {
         let src = CGEventSource(stateID: .hidSystemState)

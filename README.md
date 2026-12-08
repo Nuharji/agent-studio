@@ -34,6 +34,9 @@ Beim ersten Start fragt Pavi nach diesen Berechtigungen:
 | Mikrofon | Weckwort und Sprachbefehle |
 | Spracherkennung | Sprache in Text umwandeln |
 | **Bedienungshilfen** | Maus und Tastatur steuern. Musst du unter *Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen* selbst für **Pavi** einschalten. |
+| Bildschirmaufnahme *(optional)* | Nur für „Hey Pavi, was steht hier?“. Pavi fragt erst, wenn du die Funktion zum ersten Mal benutzt. Nach dem Erlauben musst du Pavi einmal neu starten. |
+
+**Autostart:** Pavi startet automatisch, wenn du dich am Mac anmeldest. Abschalten kannst du das im ✋-Menü unter „Beim Anmelden starten“ oder unter *Einstellungen → Allgemein*. Pavi steht dann in den Systemeinstellungen unter *Allgemein → Anmeldeobjekte*.
 
 > **Feste Signatur, damit Berechtigungen erhalten bleiben:** Lege einmalig ein eigenes Signatur-Zertifikat an:
 >
@@ -59,6 +62,9 @@ Halte die Hand etwa 40–70 cm vor die Kamera, mit der Handfläche zur Kamera.
 | 🖐 Offene Hand schnell nach links/rechts | Schreibtisch (Space) wechseln |
 | 🖐 Offene Hand schnell nach oben | Mission Control |
 | 🤙 Daumen + kleiner Finger, kurz halten | Sprachassistent aktivieren |
+| 👆 „L“-Form: Zeigefinger gestreckt, Daumen abgespreizt, übrige Finger eingerollt | **Zoomen:** Daumen und Zeigefinger auseinander → hineinzoomen (⌘ +), zusammen → herauszoomen (⌘ −). Der Zeiger bleibt dabei stehen. Funktioniert überall, wo ⌘ + und ⌘ − zoomen (Safari, Chrome, Vorschau, Pages …). |
+
+**Gesten kalibrieren:** Jede Hand ist anders. Unter ✋-Menü → *Gesten kalibrieren …* (oder *Einstellungen → Gesten → Kalibrieren …*, oder „Hey Pavi, kalibrieren“) misst Pavi deine Hand in vier Haltungen: offene Hand, Faust, Klick-Geste und Telefon-Geste. Pro Haltung hast du drei Sekunden Zeit, dann kurz still halten. Danach siehst du live, welche Geste Pavi mit den neuen Werten erkennt, und kannst sie übernehmen. Während der Kalibrierung steuert Pavi die Maus nicht. „Kalibrierung zurücksetzen“ stellt die Standardwerte wieder her.
 
 Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der erkannten Geste. Die Skelettfarbe zeigt den Modus: grün = Zeiger, gelb = Klick, cyan = Scrollen, orange = Pause, pink = Assistent.
 
@@ -78,6 +84,7 @@ Die Gesten laufen dabei weiter, und es bleibt eine kleine Leiste mit der erkannt
 
 - **Aktivieren:** „**Hey Pavi**“ oder „**Hey Claude**“ sagen (auch „Hallo …“ oder „Okay …“), die 🤙-Geste machen oder **⌃⌥ Leertaste** drücken.
 - Sprich danach deinen Befehl. Nach einer kurzen Pause schickt Pavi ihn ab.
+- **Unterbrechen:** Während Pavi nachdenkt oder spricht, kannst du „**Stopp**“ sagen (auch „hör auf“, „sei still“, „danke, das reicht“). Pavi verstummt dann und bricht ab. Mit „**Hey Pavi**, …“ gibst du direkt einen neuen Befehl. Was Pavi selbst gerade sagt, filtert er heraus, damit er sich nicht selbst unterbricht. Am zuverlässigsten klappt das mit Kopfhörern. Abschalten kannst du es unter *Einstellungen → Sprache*.
 - **⌃⌥ Leertaste** während Pavi spricht: Pavi verstummt und hört dir wieder zu.
 - **⌃⌥ G**: Gestensteuerung an/aus.
 - **⌃⌥ M**: Mini-Menü öffnen, z. B. um einzelne Gesten abzuschalten.
@@ -94,11 +101,14 @@ Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 | „Spracherkennung aus“ / „… an“ (auch „Stimmerkennung …“, „Mikrofon aus“, „hör nicht mehr zu“) | schaltet das Weckwort „Hey Pavi“ |
 | „alles aus“ / „alles an“ | schaltet Gesten und Spracherkennung zusammen |
 | „neues Gespräch“ | startet ein neues Claude-Gespräch |
+| „kalibrieren“ / „Gesten kalibrieren“ | öffnet die Gesten-Kalibrierung |
 | „stopp“ | bricht alles ab |
 
 Ist die Spracherkennung aus, hört Pavi nicht mehr auf „Hey Pavi“. Zurückholen kannst du Pavi mit der 🤙-Geste oder mit **⌃⌥ Leertaste**. Sag danach „Spracherkennung an“.
 
-Alles andere geht an **Claude Code**, zum Beispiel „Wie wird das Wetter morgen?“, „Mach die Musik leiser“, „Erinnere mich um 17 Uhr ans Training“ oder „Welche Dateien habe ich heute geändert?“. Pavi liest die Antwort vor. Das Gespräch bleibt erhalten, sodass Rückfragen funktionieren. Nach 15 Minuten Pause beginnt automatisch ein neues Gespräch.
+Alles andere geht an **Claude Code**, zum Beispiel „Wie wird das Wetter morgen?“, „Mach die Musik leiser“, „Erinnere mich um 17 Uhr ans Training“ oder „Welche Dateien habe ich heute geändert?“. Pavi liest die Antwort **schon vor, während Claude sie noch schreibt**: Jeder fertige Satz wird sofort gesprochen. Das Gespräch bleibt erhalten, sodass Rückfragen funktionieren. Nach 15 Minuten Pause beginnt automatisch ein neues Gespräch.
+
+**Fragen zum Bildschirm:** „Hey Pavi, was steht hier?“, „Lies mir das vor“, „Was bedeutet diese Fehlermeldung?“ oder „Fass diese Seite zusammen“. Pavi macht dann ein Bildschirmfoto von dem Bildschirm, auf dem der Mauszeiger ist. Pavis eigenes HUD ist darauf nicht zu sehen. Claude Code bekommt das Foto mit der Frage. Gespeichert wird nur das jeweils letzte Foto, unter `~/Library/Caches/Pavi/screens/`. Dafür ist die Berechtigung *Bildschirmaufnahme* nötig.
 
 ### Was darf Claude?
 
