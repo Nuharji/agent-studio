@@ -6,11 +6,26 @@ import SwiftUI
 
 // MARK: - Fenster
 
-/// Schwebendes, nicht klickbares Fenster oben rechts.
+/// Die einzige klickbare Stelle im HUD: der Knopf zum Minimieren/Aufklappen des Kamerabilds.
+final class HUDHotspot {
+    /// Rahmen in SwiftUI-Koordinaten des HUD (Ursprung oben links), von der Ansicht gemeldet.
+    var rect: CGRect?
+    var onToggle: (() -> Void)?
+}
+
+struct HotspotKey: PreferenceKey {
+    static let defaultValue: CGRect? = nil
+    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
+}
+
+/// Schwebendes Fenster oben rechts. Klicks gehen überall hindurch – außer auf den Minimieren-Knopf.
 final class HUDPanel: NSPanel {
     static let size = NSSize(width: 290, height: 560)
+    let hotspot: HUDHotspot
+    private var hoverTimer: Timer?
 
-    init<Content: View>(rootView: Content) {
+    init<Content: View>(rootView: Content, hotspot: HUDHotspot) {
+        self.hotspot = hotspot
         super.init(contentRect: NSRect(origin: .zero, size: Self.size),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
@@ -24,6 +39,31 @@ final class HUDPanel: NSPanel {
         host.frame = contentRect(forFrameRect: frame)
         contentView = host
         reposition()
+        // Nur wenn der Zeiger über dem Knopf ist, nimmt das Fenster Klicks an.
+        hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let over = self.hotspotScreenRect()?.contains(NSEvent.mouseLocation) ?? false
+            if self.ignoresMouseEvents == over { self.ignoresMouseEvents = !over }
+        }
+    }
+
+    private func hotspotWindowRect() -> CGRect? {
+        guard let r = hotspot.rect else { return nil }
+        let h = contentView?.bounds.height ?? Self.size.height
+        return CGRect(x: r.minX, y: h - r.maxY, width: r.width, height: r.height).insetBy(dx: -4, dy: -4)
+    }
+
+    private func hotspotScreenRect() -> CGRect? {
+        hotspotWindowRect().map { convertToScreen($0) }
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .leftMouseUp,
+           let r = hotspotWindowRect(), r.contains(event.locationInWindow) {
+            if event.type == .leftMouseUp { hotspot.onToggle?() }
+            return
+        }
+        super.sendEvent(event)
     }
 
     override var canBecomeKey: Bool { false }
@@ -123,6 +163,8 @@ struct HUDSnapshot {
     var pose: Pose?
     var dragging: Bool
     var points: [Joint: CGPoint]
+    /// Skelett horizontal spiegeln, wenn Anzeige und Erkennung unterschiedlich gespiegelt sind.
+    var flipSkeleton: Bool = false
     var disabledGestures: Int
     var transcript: String
     var activity: String
@@ -138,11 +180,13 @@ struct HUDView: View {
     @ObservedObject var gestures: GestureController
     @ObservedObject var voice: VoiceAssistant
     @ObservedObject var settings: AppSettings
+    let hotspot: HUDHotspot
 
     var body: some View {
         HUDBody(snap: snapshot) {
-            CameraPreview(session: gestures.tracker.session, mirrored: settings.mirrorCamera)
+            CameraPreview(session: gestures.tracker.session, mirrored: settings.mirrorPreview)
         }
+        .onPreferenceChange(HotspotKey.self) { rect in hotspot.rect = rect }
     }
 
     private var snapshot: HUDSnapshot {
@@ -159,6 +203,7 @@ struct HUDView: View {
             pose: gestures.status.pose,
             dragging: gestures.status.dragging,
             points: gestures.points,
+            flipSkeleton: settings.mirrorPreview != settings.mirrorCamera,
             disabledGestures: settings.disabledGestures.count,
             transcript: voice.transcript,
             activity: voice.activity,
@@ -268,7 +313,7 @@ struct HUDBody<Camera: View>: View {
                 camera()
                 PaviTheme.accentDeep.opacity(0.10)
                 Scanlines()
-                SkeletonView(points: snap.points, pose: snap.pose)
+                SkeletonView(points: snap.points, pose: snap.pose, flipped: snap.flipSkeleton)
                 Reticle().stroke(PaviTheme.accent.opacity(0.85), lineWidth: 1.2)
                 VStack {
                     HStack {
@@ -297,6 +342,7 @@ struct HUDBody<Camera: View>: View {
                 if snap.disabledGestures > 0 {
                     Text("\(snap.disabledGestures) AUS").font(PaviTheme.mono(9)).foregroundStyle(PaviTheme.textDim)
                 }
+                toggleButton(expanded: true)
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
 
@@ -312,9 +358,25 @@ struct HUDBody<Camera: View>: View {
         HStack(spacing: 6) {
             Rectangle().fill(snap.handVisible ? PaviTheme.accent : PaviTheme.textDim.opacity(0.4)).frame(width: 2, height: 11)
             Text(poseText).font(PaviTheme.mono(10, .semibold)).tracking(1.2).foregroundStyle(PaviTheme.text)
+            toggleButton(expanded: false).padding(.leading, 4)
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
         .paviPanel(cut: 6)
+    }
+
+    /// Minimieren (–) bzw. Kamerabild aufklappen (+). Klickbar, auch mit dem Gesten-Zeiger.
+    private func toggleButton(expanded: Bool) -> some View {
+        ZStack {
+            Rectangle().fill(PaviTheme.accent.opacity(0.12))
+            Rectangle().stroke(PaviTheme.accent.opacity(0.7), lineWidth: 1)
+            Image(systemName: expanded ? "minus" : "plus")
+                .font(.system(size: 8, weight: .bold))
+                .foregroundStyle(PaviTheme.accent)
+        }
+        .frame(width: 16, height: 16)
+        .background(GeometryReader { g in
+            Color.clear.preference(key: HotspotKey.self, value: g.frame(in: .global))
+        })
     }
 
     private func debugLine(_ m: HandMetrics) -> some View {
@@ -513,6 +575,7 @@ struct CameraPreview: NSViewRepresentable {
 struct SkeletonView: View {
     let points: [Joint: CGPoint]
     let pose: Pose?
+    var flipped: Bool = false
 
     private static let chains: [[Joint]] = [
         [.wrist, .thumbCMC, .thumbMP, .thumbIP, .thumbTip],
@@ -527,7 +590,7 @@ struct SkeletonView: View {
         Canvas { ctx, size in
             func pt(_ j: Joint) -> CGPoint? {
                 guard let p = points[j] else { return nil }
-                return CGPoint(x: p.x * size.width, y: p.y * size.height)
+                return CGPoint(x: (flipped ? 1 - p.x : p.x) * size.width, y: p.y * size.height)
             }
             let accent = PaviTheme.accent
             var bones = Path()

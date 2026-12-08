@@ -56,6 +56,14 @@ Halte die Hand etwa 40–70 cm vor die Kamera, mit der Handfläche zur Kamera.
 
 Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der erkannten Geste. Die Skelettfarbe zeigt den Modus: grün = Zeiger, gelb = Klick, cyan = Scrollen, orange = Pause, pink = Assistent.
 
+**Kamerabild minimieren:** Du hast vier Möglichkeiten:
+- auf **–** unten rechts in der Kamerakarte klicken (auch mit dem Gesten-Zeiger)
+- **⌃⌥ K** drücken
+- „Hey Pavi, Kamera minimieren“ sagen
+- im ✋-Menü „Kamerabild anzeigen“ abhaken
+
+Die Gesten laufen dabei weiter, und es bleibt eine kleine Leiste mit der erkannten Geste. Mit **+** in dieser Leiste klappst du das Kamerabild wieder auf. Das Kamerabild ist standardmäßig nicht gespiegelt. Unter *Einstellungen → Gesten → Kamera* kannst du es wie einen Spiegel anzeigen lassen. Die Bewegungsrichtung des Zeigers hängt davon nicht ab.
+
 **Einzelne Gesten ausschalten:** Klick auf ✋ in der Menüleiste oder drück **⌃⌥ M**. Unter „Gestensteuerung“ steht jede Geste mit einem Häkchen. Das Menü bleibt beim Anklicken offen, sodass du mehrere Gesten nacheinander umschalten kannst. „Alle einschalten“ macht alles wieder an. Dieselben Schalter findest du in den Einstellungen unter *Gesten*.
 
 **Feintuning** findest du unter *Einstellungen → Gesten*: Zeigertempo, Glättung, Klick-Empfindlichkeit und Scrolltempo. Mit *Messwerte anzeigen* erscheinen im Kamerafenster die Rohwerte der Erkennung. Die Schwellwerte stehen in [`HandGeometry.swift`](Sources/PaviCore/HandGeometry.swift) (`PoseThresholds`).
@@ -67,6 +75,7 @@ Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der er
 - **⌃⌥ Leertaste** während Pavi spricht: Pavi verstummt und hört dir wieder zu.
 - **⌃⌥ G**: Gestensteuerung an/aus.
 - **⌃⌥ M**: Mini-Menü öffnen, z. B. um einzelne Gesten abzuschalten.
+- **⌃⌥ K**: Kamerabild minimieren bzw. aufklappen.
 
 Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 
@@ -119,7 +128,8 @@ rendert das HUD mit Beispieldaten als Bild.
 - **Zeiger bewegt sich nicht, obwohl die Hand erkannt wird:** Die Bedienungshilfen-Berechtigung fehlt. Nach einem Neubauen musst du sie neu erteilen (siehe oben).
 - **Weckwort wird nicht erkannt:** Unter *Systemeinstellungen → Tastatur → Diktat* muss Deutsch geladen sein. Alternativ trägst du eigene Weckwörter in den Einstellungen ein.
 - **Klicks lösen zu leicht oder zu schwer aus:** Passe den Regler *Klick-Empfindlichkeit* an.
-- **Stimme klingt blechern:** Installiere unter *Bedienungshilfen → Gesprochene Inhalte → Systemstimme → Stimmen verwalten* eine Premium-Stimme, zum Beispiel „Anna (Premium)“.
+- **Stimme klingt blechern:** Pavi wählt automatisch die natürlichste installierte deutsche Stimme. Die einfachen Stimmen und die roboterhaften „Eloquence“-Stimmen (Shelley, Eddy, Grandpa …) kommen dabei zuletzt. Wirklich gut klingt es erst mit einer Premium-Stimme. Den Knopf zum Laden findest du unter *Einstellungen → Sprache → Stimmen laden …*.
+- **Andere Stimme gewünscht:** Installiere unter *Bedienungshilfen → Gesprochene Inhalte → Systemstimme → Stimmen verwalten* eine Premium-Stimme, zum Beispiel „Anna (Premium)“.
 
 ## Entwicklung
 

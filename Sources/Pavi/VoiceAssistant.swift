@@ -32,6 +32,7 @@ final class VoiceAssistant: ObservableObject {
     /// Vom AppDelegate gesetzt.
     var onGestures: ((Bool) -> Void)?
     var onVoiceEnabled: ((Bool) -> Void)?
+    var onPreview: ((Bool) -> Void)?
 
     private let settings: AppSettings
     private let listener = SpeechListener()
@@ -235,6 +236,9 @@ final class VoiceAssistant: ObservableObject {
             onVoiceEnabled?(on)
             reply(on ? "Ich höre wieder auf Hey Pavi\(n)."
                      : "Alles klar\(n). Ich höre nicht mehr auf Hey Pavi. Hol mich mit der Telefon-Geste oder Control Option Leertaste zurück.")
+        case .preview(let on):
+            onPreview?(on)
+            reply(on ? "Kamerabild ist wieder da\(n)." : "Kamerabild ist minimiert\(n).")
         case .allFeatures(let on):
             onGestures?(on)
             onVoiceEnabled?(on)

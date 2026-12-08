@@ -65,6 +65,7 @@ public enum LocalCommand: Equatable, Sendable {
     case gestures(Bool)      // Gestensteuerung an/aus
     case voice(Bool)         // Spracherkennung (Weckwort) an/aus
     case allFeatures(Bool)   // beides
+    case preview(Bool)       // Kamerabild im HUD zeigen / minimieren
     case openApp(String)
     case type(String)
     case key(String)
@@ -78,6 +79,25 @@ public enum CommandParser {
 
     /// "Gesten aus", "Spracherkennung an", "Kamera ausschalten", "alles aus", "hör nicht mehr zu" …
     /// Nur kurze Sätze, damit längere Anfragen an Claude ("erklär mir, wie man die Kamera anschaltet") nicht abgefangen werden.
+    /// "Kamera minimieren", "Kamerabild einblenden", "Vorschau aus" …
+    static func parsePreview(_ lower: String) -> LocalCommand? {
+        let words = lower.split(separator: " ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,!?")) }
+        guard words.count <= 6 else { return nil }
+        let set = Set(words)
+        let strong = ["kamerabild", "vorschau", "kamerafenster", "kameravorschau", "kameraansicht"]
+        let showWords = ["maximieren", "einblenden", "zeigen", "anzeigen", "vergrößern", "aufklappen", "größer"]
+        let hideWords = ["minimieren", "ausblenden", "verstecken", "verkleinern", "zuklappen", "kleiner", "wegmachen"]
+        let mentionsCamera = !set.isDisjoint(with: strong) || set.contains("kamera")
+        guard mentionsCamera else { return nil }
+        if !set.isDisjoint(with: hideWords) { return .preview(false) }
+        if !set.isDisjoint(with: showWords) { return .preview(true) }
+        // "Kamerabild aus/an" – bei bloßer "Kamera" bleibt an/aus die Gestensteuerung.
+        guard !set.isDisjoint(with: strong) else { return nil }
+        if !set.isDisjoint(with: ["aus", "ausschalten", "ausmachen"]) { return .preview(false) }
+        if !set.isDisjoint(with: ["an", "ein", "einschalten", "anmachen"]) { return .preview(true) }
+        return nil
+    }
+
     static func parseToggle(_ lower: String) -> LocalCommand? {
         if ["hör nicht mehr zu", "hör auf zuzuhören", "hör auf zu zuhören", "nicht mehr zuhören"].contains(where: lower.contains) {
             return .voice(false)
@@ -110,6 +130,7 @@ public enum CommandParser {
         if lower.contains("neues gespräch") || lower.contains("neue unterhaltung") || lower == "vergiss alles" || lower.contains("neuer chat") {
             return .newConversation
         }
+        if let preview = parsePreview(lower) { return preview }
         if let toggle = parseToggle(lower) { return toggle }
 
         // "schreibe …" / "tippe …" → Text direkt eintippen (Originalschreibweise behalten)
@@ -231,5 +252,68 @@ public enum SpeechText {
         t = t.replacingOccurrences(of: "[*_`~]{1,3}", with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: "\\n{2,}", with: "\n", options: .regularExpression)
         return t.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Macht Text "sprechbar": Abkürzungen, Einheiten, Uhrzeiten und Symbole ausschreiben, Emojis entfernen.
+    public static func speakable(_ s: String) -> String {
+        var t = clean(s)
+        let rules: [(String, String)] = [
+            ("\\b([01]?\\d|2[0-3]):00(\\s?Uhr)?\\b", "$1 Uhr"),
+            ("\\b([01]?\\d|2[0-3]):([0-5]\\d)(\\s?Uhr)?\\b", "$1 Uhr $2"),
+            ("(\\d)\\s?°\\s?C\\b", "$1 Grad"),
+            ("(\\d)\\s?°", "$1 Grad"),
+            ("(\\d)\\s?%", "$1 Prozent"),
+            ("(\\d)\\s?€", "$1 Euro"),
+            ("€\\s?(\\d+)", "$1 Euro"),
+            ("(\\d)\\s?km/h", "$1 Kilometer pro Stunde"),
+            ("(\\d)\\s?km\\b", "$1 Kilometer"),
+            ("\\bz\\.\\s?B\\.", "zum Beispiel"),
+            ("\\bd\\.\\s?h\\.", "das heißt"),
+            ("\\bu\\.\\s?a\\.", "unter anderem"),
+            ("\\bbzw\\.", "beziehungsweise"),
+            ("\\busw\\.", "und so weiter"),
+            ("\\bca\\.", "circa"),
+            ("\\bNr\\.", "Nummer"),
+            ("\\bggf\\.", "gegebenenfalls"),
+            ("\\bevtl\\.", "eventuell"),
+            ("\\binkl\\.", "inklusive"),
+            ("\\s&\\s", " und "),
+            ("\\s[–—-]\\s", ", "),
+            ("[()\\[\\]]", ", "),
+        ]
+        for (pattern, template) in rules {
+            t = t.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+        }
+        // Emojis und Piktogramme entfernen (Ziffern bleiben).
+        t = String(String.UnicodeScalarView(t.unicodeScalars.filter {
+            !($0.properties.isEmojiPresentation || ($0.properties.isEmoji && $0.value > 0x2000))
+        }))
+        t = t.replacingOccurrences(of: "\\s+([,.!?])", with: "$1", options: .regularExpression)
+        t = t.replacingOccurrences(of: ",\\s*,+", with: ",", options: .regularExpression)
+        t = t.replacingOccurrences(of: "[ \\t]+", with: " ", options: .regularExpression)
+        return t.trimmingCharacters(in: CharacterSet(charactersIn: " ,\n"))
+    }
+
+    /// Teilt Text in Sätze, damit zwischen ihnen natürliche Pausen entstehen.
+    public static func sentences(_ s: String) -> [String] {
+        var out: [String] = []
+        for line in s.split(whereSeparator: \.isNewline) {
+            var current = ""
+            let chars = Array(line)
+            for (i, c) in chars.enumerated() {
+                current.append(c)
+                let next = i + 1 < chars.count ? chars[i + 1] : " "
+                if ".!?".contains(c) && next == " " {
+                    // Keine Trennung nach Zahlen wie "3." oder einzelnen Buchstaben.
+                    let before = current.dropLast().last
+                    if c == "." && (before?.isNumber ?? false) { continue }
+                    out.append(current.trimmingCharacters(in: .whitespaces))
+                    current = ""
+                }
+            }
+            let rest = current.trimmingCharacters(in: .whitespaces)
+            if !rest.isEmpty { out.append(rest) }
+        }
+        return out.filter { !$0.isEmpty }
     }
 }

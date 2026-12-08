@@ -1,3 +1,4 @@
+import AppKit
 import AVFoundation
 import PaviCore
 import SwiftUI
@@ -88,7 +89,8 @@ struct SettingsView: View {
                 }
             }
             Section("Kamera") {
-                Toggle("Kamerabild spiegeln (bei normalen Webcams an lassen)", isOn: $settings.mirrorCamera)
+                Toggle("Kamerabild wie ein Spiegel anzeigen", isOn: $settings.mirrorPreview)
+                Toggle("Zeiger seitenrichtig (Hand nach rechts → Zeiger nach rechts; normal an)", isOn: $settings.mirrorCamera)
                 Toggle("Messwerte und gehörten Text im HUD anzeigen (Fehlersuche)", isOn: $settings.showDebug)
             }
             Section("Gesten") {
@@ -135,11 +137,22 @@ struct SettingsView: View {
                 }
                 slider("Sprechtempo", value: $settings.speechRate, in: 0.35...0.65, left: "langsam", right: "schnell")
                 Button("Stimme testen", action: testVoice)
-                Text("Bessere Stimmen: Systemeinstellungen → Bedienungshilfen → Gesprochene Inhalte → Systemstimme → Stimmen verwalten (z. B. „Anna (Premium)“).")
-                    .font(.caption).foregroundStyle(.secondary)
+                if !Speaker.hasHighQualityGermanVoice {
+                    Text("⚠️ Es ist nur eine einfache deutsche Stimme installiert – deshalb klingt Pavi blechern. Lade eine Premium-Stimme (z. B. „Anna (Premium)“ oder „Petra (Premium)“): Bedienungshilfen → Gesprochene Inhalte → Systemstimme → „i“ → Deutsch. Pavi nimmt sie danach automatisch.")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                Button("Stimmen laden …") { Self.openVoiceSettings() }
             }
         }
         .formStyle(.grouped)
+    }
+
+    static func openVoiceSettings() {
+        let urls = ["x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent",
+                    "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent"]
+        for s in urls {
+            if let u = URL(string: s), NSWorkspace.shared.open(u) { return }
+        }
     }
 
     private func qualityName(_ q: AVSpeechSynthesisVoiceQuality) -> String {

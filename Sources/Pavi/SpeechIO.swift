@@ -1,4 +1,5 @@
 import AVFoundation
+import PaviCore
 import Speech
 
 /// Kontinuierliche deutsche Spracherkennung vom Mikrofon.
@@ -101,10 +102,29 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
 
     var isSpeaking: Bool { pending > 0 }
 
+    /// Deutsche Stimmen, die natürlichste zuerst: Premium > Erweitert > normale Apple-Stimmen
+    /// (z. B. Anna) > die roboterhaften „Eloquence“-Stimmen (Shelley, Eddy, Grandpa …).
     static func germanVoices() -> [AVSpeechSynthesisVoice] {
-        AVSpeechSynthesisVoice.speechVoices()
+        func score(_ v: AVSpeechSynthesisVoice) -> Int {
+            var s = 0
+            switch v.quality {
+            case .premium: s += 300
+            case .enhanced: s += 200
+            default: break
+            }
+            if v.identifier.contains("eloquence") { s -= 100 }
+            if v.identifier.contains("siri") { s += 50 }
+            if v.language == "de-DE" { s += 10 }
+            return s
+        }
+        return AVSpeechSynthesisVoice.speechVoices()
             .filter { $0.language.hasPrefix("de") }
-            .sorted { $0.quality.rawValue > $1.quality.rawValue }
+            .sorted { (score($0), $1.name) > (score($1), $0.name) }
+    }
+
+    /// Ist mindestens eine hochwertige (Erweitert/Premium) deutsche Stimme installiert?
+    static var hasHighQualityGermanVoice: Bool {
+        germanVoices().contains { $0.quality == .enhanced || $0.quality == .premium }
     }
 
     private var voice: AVSpeechSynthesisVoice? {
@@ -113,14 +133,22 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     }
 
     func say(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let u = AVSpeechUtterance(string: trimmed)
-        u.voice = voice
-        u.rate = rate
-        u.postUtteranceDelay = 0.05
-        pending += 1
-        synth.speak(u)
+        // Ausschreiben (Uhrzeiten, Einheiten, Abkürzungen) und Satz für Satz sprechen:
+        // kurze Pausen zwischen Sätzen klingen deutlich natürlicher als ein durchgehender Block.
+        let sentences = SpeechText.sentences(SpeechText.speakable(text))
+        guard !sentences.isEmpty else { return }
+        let v = voice
+        for (i, sentence) in sentences.enumerated() {
+            let u = AVSpeechUtterance(string: sentence)
+            u.voice = v
+            u.rate = rate
+            u.pitchMultiplier = 1.0
+            u.volume = 1.0
+            u.prefersAssistiveTechnologySettings = false
+            u.postUtteranceDelay = i == sentences.count - 1 ? 0.05 : (sentence.hasSuffix("?") ? 0.22 : 0.16)
+            pending += 1
+            synth.speak(u)
+        }
     }
 
     func stop() {

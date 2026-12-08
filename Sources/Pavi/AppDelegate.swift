@@ -18,7 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusItem()
 
-        hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings))
+        let hotspot = HUDHotspot()
+        hotspot.onToggle = { [weak self] in self?.settings.showPreview.toggle() }
+        hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings, hotspot: hotspot), hotspot: hotspot)
         hud.orderFrontRegardless()
 
         gestures.input.onVoice = { [weak self] in
@@ -26,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         voice.onGestures = { [weak self] on in self?.settings.gesturesEnabled = on }
         voice.onVoiceEnabled = { [weak self] on in self?.settings.voiceEnabled = on }
+        voice.onPreview = { [weak self] on in self?.settings.showPreview = on }
 
         // Einstellungen live übernehmen.
         settings.objectWillChange
@@ -44,6 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKeys.shared.register(keyCode: kVK_ANSI_G, modifiers: controlKey | optionKey) { [weak self] in
             guard let self else { return }
             self.settings.gesturesEnabled.toggle()
+        }
+        // Kamerabild minimieren / aufklappen.
+        HotKeys.shared.register(keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey) { [weak self] in
+            self?.settings.showPreview.toggle()
         }
         // Mini-Menü während der Benutzung öffnen.
         HotKeys.shared.register(keyCode: kVK_ANSI_M, modifiers: controlKey | optionKey) { [weak self] in
@@ -123,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let v = item("Auf „Hey Pavi“ hören", #selector(toggleVoice))
         v.state = settings.voiceEnabled ? .on : .off
         menu.addItem(v)
-        let p = item("Kamerabild anzeigen", #selector(togglePreview))
+        let p = item("Kamerabild anzeigen  (⌃⌥ K)", #selector(togglePreview))
         p.state = settings.showPreview ? .on : .off
         menu.addItem(p)
         menu.addItem(.separator())

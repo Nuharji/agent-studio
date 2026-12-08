@@ -9,7 +9,10 @@ final class AppSettings: ObservableObject {
     // Gesten
     @Published var gesturesEnabled: Bool { didSet { d.set(gesturesEnabled, forKey: "gesturesEnabled") } }
     @Published var showPreview: Bool { didSet { d.set(showPreview, forKey: "showPreview") } }
+    /// Für die Gestenerkennung: Hand nach rechts → Zeiger nach rechts (bei normalen Webcams an).
     @Published var mirrorCamera: Bool { didSet { d.set(mirrorCamera, forKey: "mirrorCamera") } }
+    /// Nur Anzeige: Kamerabild wie ein Spiegel zeigen.
+    @Published var mirrorPreview: Bool { didSet { d.set(mirrorPreview, forKey: "mirrorPreview") } }
     /// Anteil der Kamerabreite, der der Bildschirmbreite entspricht (kleiner = schnellerer Zeiger).
     @Published var activeArea: Double { didSet { d.set(activeArea, forKey: "activeArea") } }
     /// 1€-Filter minCutoff (kleiner = ruhiger).
@@ -58,6 +61,7 @@ final class AppSettings: ObservableObject {
         gesturesEnabled = bool("gesturesEnabled", true)
         showPreview = bool("showPreview", true)
         mirrorCamera = bool("mirrorCamera", true)
+        mirrorPreview = bool("mirrorPreview", false)
         activeArea = dbl("activeArea", 0.45)
         smoothing = dbl("smoothing", 0.8)
         scrollSpeed = dbl("scrollSpeed", 1.6)
@@ -75,7 +79,7 @@ final class AppSettings: ObservableObject {
         userName = str("userName", Self.systemFirstName())
         extraWakeWords = str("extraWakeWords", "")
         silenceTimeout = dbl("silenceTimeout", 1.4)
-        speechRate = dbl("speechRate", 0.52)
+        speechRate = dbl("speechRate", 0.5)
         voiceIdentifier = str("voiceIdentifier", "")
 
         claudePath = str("claudePath", "")

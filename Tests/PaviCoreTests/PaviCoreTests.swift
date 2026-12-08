@@ -273,6 +273,15 @@ func feed(_ e: GestureEngine, _ f: (Int) -> HandFrame?, from start: Int = 0, cou
     #expect(CommandParser.parse("Mach die Musik aus") == .ask("Mach die Musik aus"))
 }
 
+@Test func previewCommands() {
+    #expect(CommandParser.parse("Kamera minimieren") == .preview(false))
+    #expect(CommandParser.parse("Kamerabild ausblenden") == .preview(false))
+    #expect(CommandParser.parse("Vorschau aus") == .preview(false))
+    #expect(CommandParser.parse("Kamerabild wieder einblenden") == .preview(true))
+    #expect(CommandParser.parse("Kamera maximieren") == .preview(true))
+    #expect(CommandParser.parse("Kamera aus") == .gestures(false))   // bloße Kamera an/aus = Gesten
+}
+
 @Test func parsesClaudeStream() {
     #expect(ClaudeStreamParser.parse(line: #"{"type":"system","subtype":"init","session_id":"abc"}"#) == [.sessionStarted(id: "abc")])
     #expect(ClaudeStreamParser.parse(line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"Ich öffne Safari."},{"type":"tool_use","name":"Bash"}]}}"#)
@@ -280,6 +289,14 @@ func feed(_ e: GestureEngine, _ f: (Int) -> HandFrame?, from start: Int = 0, cou
     #expect(ClaudeStreamParser.parse(line: #"{"type":"result","subtype":"success","is_error":false,"result":"Fertig.","session_id":"abc"}"#)
             == [.result(text: "Fertig.", sessionId: "abc", isError: false)])
     #expect(ClaudeStreamParser.parse(line: "kein json").isEmpty)
+}
+
+@Test func speakableText() {
+    #expect(SpeechText.speakable("Um 14:30 Uhr sind es 12°C und 80 % Regen.") == "Um 14 Uhr 30 sind es 12 Grad und 80 Prozent Regen.")
+    #expect(SpeechText.speakable("Treffen um 9:00, z. B. im Café (2. Stock) 😀") == "Treffen um 9 Uhr, zum Beispiel im Café, 2. Stock")
+    #expect(SpeechText.speakable("Kostet ca. 5 € bzw. 6 €") == "Kostet circa 5 Euro beziehungsweise 6 Euro")
+    #expect(SpeechText.sentences("Klar, Jamie. Das ist erledigt! Noch was?\nOkay.") == ["Klar, Jamie.", "Das ist erledigt!", "Noch was?", "Okay."])
+    #expect(SpeechText.sentences("Am 3. Mai ist es so weit.") == ["Am 3. Mai ist es so weit."])
 }
 
 @Test func cleansMarkdownForSpeech() {
