@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusItem()
+        _ = NeuralVoices.shared   // Sprach-Helfer für die Siri-Stimmen früh starten (braucht ~1 s)
 
         let hotspot = HUDHotspot()
         hotspot.onToggle = { [weak self] in self?.settings.showPreview.toggle() }

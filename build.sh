@@ -31,6 +31,8 @@ cp Resources/Info.plist "$APP_STAGE/Contents/Info.plist"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP_STAGE/Contents/Resources/AppIcon.icns"
 # Avatar-Bilder (mit Draw Things erzeugt, siehe README)
 [[ -d Resources/Avatar ]] && cp Resources/Avatar/*.png "$APP_STAGE/Contents/Resources/"
+# Sprach-Helfer für die neuronalen Siri-Stimmen
+cp Resources/pavi-voice.swift "$APP_STAGE/Contents/Resources/"
 xattr -cr "$APP_STAGE"
 
 # Feste Signatur (scripts/create-signing-cert.sh), damit Berechtigungen Neubauten überleben.

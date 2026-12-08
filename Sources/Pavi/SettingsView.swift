@@ -22,6 +22,8 @@ struct SettingsView: View {
     @ObservedObject var draft: TextDraft
     @ObservedObject var memory: MemoryStore
     @ObservedObject var memoryDraft: TextDraft
+    /// Damit die Siri-Stimmen in der Auswahl erscheinen, sobald der Helfer sie gemeldet hat.
+    @ObservedObject var neural = NeuralVoices.shared
     var calibrate: () -> Void = {}
     var testVoice: () -> Void
 
@@ -230,8 +232,8 @@ struct SettingsView: View {
             Section("Stimme") {
                 Picker("Stimme", selection: $settings.voiceIdentifier) {
                     Text("Automatisch (beste deutsche)").tag("")
-                    ForEach(Speaker.germanVoices(), id: \.identifier) { v in
-                        Text(Speaker.displayName(v)).tag(v.identifier)
+                    ForEach(Speaker.voiceOptions()) { v in
+                        Text(v.name).tag(v.id)
                     }
                 }
                 slider("Sprechtempo", value: $settings.speechRate, in: 0.35...0.65, left: "langsam", right: "schnell")

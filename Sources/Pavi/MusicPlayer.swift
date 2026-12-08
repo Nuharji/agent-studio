@@ -175,6 +175,9 @@ enum MediaKeys {
 
 /// Spielt gerade eine ANDERE App Ton ab? (Pavi selbst zählt nicht – das Mikrofon hält das Ausgabegerät sonst immer „aktiv“.)
 enum AudioOutput {
+    /// Prozesse, die zu Pavi gehören (z. B. der Sprach-Helfer).
+    nonisolated(unsafe) static var ownPIDs: Set<pid_t> = []
+
     static var isPlaying: Bool {
         guard #available(macOS 14.2, *) else { return false }
         let system = AudioObjectID(kAudioObjectSystemObject)
@@ -184,9 +187,9 @@ enum AudioOutput {
         guard AudioObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == noErr, size > 0 else { return false }
         var ids = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
         guard AudioObjectGetPropertyData(system, &addr, 0, nil, &size, &ids) == noErr else { return false }
-        let own = ProcessInfo.processInfo.processIdentifier
+        let own = ownPIDs.union([ProcessInfo.processInfo.processIdentifier])
         for id in ids {
-            guard let pid = property(id, kAudioProcessPropertyPID, pid_t(0)), pid != own else { continue }
+            guard let pid = property(id, kAudioProcessPropertyPID, pid_t(0)), !own.contains(pid) else { continue }
             if property(id, kAudioProcessPropertyIsRunningOutput, UInt32(0)) == 1 { return true }
         }
         return false

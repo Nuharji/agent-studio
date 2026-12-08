@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import ApplicationServices
 import PaviCore
 
@@ -14,7 +15,10 @@ if args.contains("--diagnose") {
     print("Spracherkennung  \(mark(p.speech))")
     print("Bedienungshilfen \(mark(p.accessibility))")
     print("Claude Code      \(ClaudeRunner.locate(custom: AppSettings.shared.claudePath) ?? "nicht gefunden")")
-    print("Deutsche Stimmen \(Speaker.germanVoices().prefix(3).map(\.name).joined(separator: ", "))")
+    print("Deutsche Stimmen \(Speaker.germanVoices().map(Speaker.displayName).joined(separator: ", "))")
+    _ = NeuralVoices.shared
+    RunLoop.main.run(until: Date().addingTimeInterval(4))
+    print("Siri-Stimmen     \(NeuralVoices.shared.isReady ? Speaker.voiceOptions().prefix(2).map(\.name).joined(separator: ", ") : "Helfer nicht bereit")")
     exit(0)
 }
 
@@ -160,6 +164,25 @@ if let i = args.firstIndex(of: "--play"), i + 1 < args.count {
         exit(0)
     }
     RunLoop.main.run()
+}
+
+if let i = args.firstIndex(of: "--say"), i + 1 < args.count {
+    // Pavi --say "Text" → spricht mit der eingestellten Stimme (wie im Assistenten) und meldet, welcher Weg genutzt wurde.
+    _ = NeuralVoices.shared
+    RunLoop.main.run(until: Date().addingTimeInterval(3))
+    let s = Speaker()
+    s.rate = Float(AppSettings.shared.speechRate)
+    s.voiceIdentifier = AppSettings.shared.voiceIdentifier
+    s.pitch = Float(AppSettings.shared.speechPitch)
+    let start = Date()
+    s.onIdle = {
+        print(String(format: "Fertig nach %.1f s (Siri-Helfer bereit: %@)", Date().timeIntervalSince(start), NeuralVoices.shared.isReady ? "ja" : "nein"))
+        exit(0)
+    }
+    s.say(args[i + 1])
+    RunLoop.main.run(until: Date().addingTimeInterval(30))
+    print("Zeitüberschreitung")
+    exit(1)
 }
 
 if let i = args.firstIndex(of: "--render-avatar"), i + 1 < args.count {
