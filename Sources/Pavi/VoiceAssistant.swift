@@ -502,18 +502,7 @@ final class VoiceAssistant: ObservableObject {
             }
             playMusic(query, service: service)
         case .media(let action):
-            guard MediaKeys.send(action) else {
-                reply("Gerade läuft nichts\(n).")
-                return
-            }
-            switch action {
-            case .pause: response = "⏸ Pause"
-            case .resume: response = "▶︎ Weiter"
-            case .next: response = "⏭ Nächster Titel"
-            case .previous: response = "⏮ Vorheriger Titel"
-            }
-            commitHistory()
-            goIdle()
+            controlMedia(action)
         case .timerStatus:
             if let next = timers.timers.first {
                 let rest = TimeFormat.spoken(timers.remaining(next))
@@ -536,6 +525,36 @@ final class VoiceAssistant: ObservableObject {
     private var n: String { settings.trimmedName.isEmpty ? "" : ", \(settings.trimmedName)" }
 
     /// Sucht den Titel, öffnet ihn und startet die Wiedergabe. Ohne Ansage, damit die Musik nicht übertönt wird.
+    /// Pause/Weiter zuerst über den Play-Knopf der Webseite (zuverlässig, schaltet nicht versehentlich um),
+    /// sonst über die Medientaste.
+    private func controlMedia(_ action: MediaAction) {
+        func done(_ text: String) {
+            response = text
+            commitHistory()
+            goIdle()
+        }
+        func viaKey() {
+            if action == .resume, timers.timers.contains(where: \.isPaused), !AudioOutput.isPlaying {
+                // „Fortsetzen“ ohne Musik, aber mit pausiertem Timer → den Timer meinen.
+                handle(.timerResume)
+                return
+            }
+            guard MediaKeys.send(action) else { return reply("Gerade läuft nichts\(n).") }
+            done(action == .pause ? "⏸ Pause" : action == .resume ? "▶︎ Weiter" : action == .next ? "⏭ Nächster Titel" : "⏮ Vorheriger Titel")
+        }
+        guard action == .pause || action == .resume else { return viaKey() }
+        state = .thinking
+        let gen = askGeneration
+        BrowserPlayer.set(playing: action == .resume) { [weak self] outcome in
+            guard let self, gen == self.askGeneration else { return }
+            switch outcome {
+            case .done: done(action == .pause ? "⏸ Pause" : "▶︎ Weiter")
+            case .alreadyThere: done(action == .pause ? "⏸ Ist schon pausiert" : "▶︎ Läuft schon")
+            case .notFound: viaKey()
+            }
+        }
+    }
+
     private func playMusic(_ query: String, service: MusicService) {
         state = .thinking
         activity = "Suche „\(query)“ auf \(service.label) …"

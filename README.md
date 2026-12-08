@@ -127,7 +127,7 @@ Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 | „Erinnere mich um 17 Uhr an das Training“ | Erinnerung zu einer Uhrzeit (heute oder morgen) |
 | „Wie lange noch?“ / „Timer stoppen“ | Restzeit ansagen / alle Timer abbrechen |
 | „Spiele California Gurls auf YouTube Music“ (oder nur „Spiele …“) | sucht den Titel, öffnet ihn direkt und startet die Wiedergabe |
-| „Pause“, „Spiel weiter“, „Nächstes Lied“, „Vorheriges Lied“ | steuert die laufende Wiedergabe (Medientasten, auch im Browser) |
+| „Pause“ / „Pausieren“, „Fortsetzen“ / „Spiel weiter“, „Nächstes Lied“, „Vorheriges Lied“ | steuert die Wiedergabe. Pause und Fortsetzen laufen über den Play/Pause-Knopf der Webseite im Browser, sonst über die Medientasten. „Fortsetzen“ ohne Musik, aber mit pausiertem Timer setzt den Timer fort. |
 | „Timer pausieren“ / „Timer weiter“ | hält Timer an bzw. lässt sie weiterlaufen |
 | „Merk dir, dass ich in Dresden wohne“ | speichert die Notiz im Gedächtnis |
 | „Vergiss das“ / „Vergiss, dass …“ / „Vergiss alles über mich“ | löscht die letzte, eine bestimmte oder alle Notizen |

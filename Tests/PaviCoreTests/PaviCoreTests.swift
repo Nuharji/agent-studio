@@ -594,6 +594,11 @@ func runScissors(_ d: ScissorsDetector, _ steps: [([HandFrame], Int)], start: Do
     #expect(CommandParser.parse("nächstes Lied") == .media(.next))
     #expect(CommandParser.parse("Musik pausieren") == .media(.pause))
     #expect(CommandParser.parse("spiel weiter") == .media(.resume))
+    #expect(CommandParser.parse("Fortsetzen") == .media(.resume))
+    #expect(CommandParser.parse("fortsetzen.") == .media(.resume))
+    #expect(CommandParser.parse("Wiedergabe fortsetzen") == .media(.resume))
+    #expect(CommandParser.parse("pausieren") == .media(.pause))
+    #expect(CommandParser.parse("Timer fortsetzen") == .timerResume)   // Timer bleibt Timer
 }
 
 @Test func findsYouTubeHit() {

@@ -47,6 +47,38 @@ enum BrowserPlayer {
         return nil
     }
 
+    enum Outcome { case done, alreadyThere, notFound }
+
+    /// Pausiert oder setzt die Wiedergabe im Standardbrowser fort – über den Knopf der Seite, nicht als Umschalt-Taste.
+    /// Läuft im Hintergrund; `completion` kommt auf dem Main-Thread.
+    static func set(playing want: Bool, completion: @escaping (Outcome) -> Void) {
+        let probe = URL(string: "https://music.youtube.com")!
+        let id = NSWorkspace.shared.urlForApplication(toOpen: probe).flatMap { Bundle(url: $0)?.bundleIdentifier }
+        guard let id, let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first else {
+            completion(.notFound)
+            return
+        }
+        let pid = app.processIdentifier
+        DispatchQueue.global(qos: .userInitiated).async {
+            enableWebAccessibility(pid: pid)
+            defer { disableEnhancedAccessibility(pid: pid) }
+            var button: Button?
+            // Beim ersten Mal braucht der Browser einen Moment, bis er den Inhalt der Seite zeigt.
+            for attempt in 0..<8 {
+                button = findButton(pid: pid)
+                if button != nil { break }
+                if attempt < 7 { Thread.sleep(forTimeInterval: 0.3) }
+            }
+            let outcome: Outcome
+            if let button {
+                outcome = button.isPlaying == want ? .alreadyThere : (press(button) ? .done : .notFound)
+            } else {
+                outcome = .notFound
+            }
+            DispatchQueue.main.async { completion(outcome) }
+        }
+    }
+
     static func press(_ b: Button) -> Bool {
         AXUIElementPerformAction(b.element, kAXPressAction as CFString) == .success
     }

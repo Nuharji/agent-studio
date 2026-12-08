@@ -422,9 +422,13 @@ public enum MusicParser {
         let pause: Set<String> = ["pause", "musik pausieren", "pausiere die musik", "pausier die musik", "musik pause",
                                   "musik anhalten", "halte die musik an", "musik stoppen", "stopp die musik", "stop die musik",
                                   "mach die musik aus", "musik aus", "lied pausieren", "video pausieren", "pausiere das video",
-                                  "video anhalten", "mach mal pause"]
+                                  "video anhalten", "mach mal pause", "pausieren", "pausiere", "pausier", "anhalten",
+                                  "wiedergabe pausieren", "wiedergabe anhalten", "pausiere das lied", "lied anhalten"]
         let resume: Set<String> = ["spiel weiter", "spiele weiter", "weiterspielen", "musik weiter", "musik fortsetzen", "play",
-                                   "wiedergabe fortsetzen", "video weiter", "mach die musik wieder an", "musik wieder an"]
+                                   "wiedergabe fortsetzen", "video weiter", "mach die musik wieder an", "musik wieder an",
+                                   "fortsetzen", "setz fort", "setze fort", "fortfahren", "weiter abspielen", "abspielen",
+                                   "wiedergabe starten", "lied fortsetzen", "video fortsetzen", "song fortsetzen",
+                                   "spiel das lied weiter", "spiel die musik weiter", "weiter spielen", "fortsetzen bitte", "bitte fortsetzen"]
         let next: Set<String> = ["nächstes lied", "nächster song", "nächster titel", "nächstes", "skip", "überspringen",
                                  "lied überspringen", "song überspringen", "weiter zum nächsten lied", "nächstes video"]
         let previous: Set<String> = ["vorheriges lied", "letztes lied", "voriges lied", "vorheriger song", "vorheriger titel",

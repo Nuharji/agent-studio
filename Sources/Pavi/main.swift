@@ -120,6 +120,15 @@ if let i = args.firstIndex(of: "--track-test"), i + 2 < args.count {
 if let i = args.firstIndex(of: "--media"), i + 1 < args.count {
     // open -n Pavi.app --args --media pause|resume|next|previous → Medientaste testen (braucht Pavis Bedienungshilfen-Recht).
     let action: MediaAction? = ["pause": .pause, "resume": .resume, "next": .next, "previous": .previous][args[i + 1]]
+    if let action, action == .pause || action == .resume {
+        // Wie der Sprachbefehl: erst über den Play-Knopf der Seite.
+        BrowserPlayer.set(playing: action == .resume) { outcome in
+            print("Knopf: \(outcome)")
+            if outcome == .notFound { print("Medientaste: \(MediaKeys.send(action))") }
+            exit(0)
+        }
+        RunLoop.main.run()
+    }
     if let action { print("Gesendet: \(MediaKeys.send(action))") }
     exit(0)
 }
