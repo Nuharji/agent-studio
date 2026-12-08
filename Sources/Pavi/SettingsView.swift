@@ -1,0 +1,183 @@
+import AVFoundation
+import SwiftUI
+
+/// Ersetzt @State (dessen Makro-Plugin den Command Line Tools fehlt).
+final class ClaudeLocator: ObservableObject {
+    @Published var found: String?
+    func refresh(custom: String) { found = ClaudeRunner.locate(custom: custom) }
+}
+
+struct SettingsView: View {
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var permissions: Permissions
+    @ObservedObject var locator: ClaudeLocator
+    var testVoice: () -> Void
+
+    var body: some View {
+        TabView {
+            general.tabItem { Label("Allgemein", systemImage: "gearshape") }
+            gestures.tabItem { Label("Gesten", systemImage: "hand.raised") }
+            voice.tabItem { Label("Sprache", systemImage: "waveform") }
+            claude.tabItem { Label("Claude Code", systemImage: "sparkles") }
+        }
+        .padding(16)
+        .frame(width: 560, height: 520)
+        .onAppear {
+            permissions.refresh()
+            locator.refresh(custom: settings.claudePath)
+        }
+    }
+
+    // MARK: Allgemein
+
+    private var general: some View {
+        Form {
+            Section("Berechtigungen") {
+                permissionRow("Kamera", "für die Handerkennung", permissions.camera, .camera)
+                permissionRow("Mikrofon", "für den Sprachassistenten", permissions.microphone, .microphone)
+                permissionRow("Spracherkennung", "Sprache → Text (auf dem Gerät)", permissions.speech, .speech)
+                permissionRow("Bedienungshilfen", "um Maus & Tastatur zu steuern", permissions.accessibility, .accessibility)
+                HStack {
+                    Button("Erneut anfragen") { permissions.requestAll {} }
+                    Button("Status aktualisieren") { permissions.refresh() }
+                }
+            }
+            Section("Ein/Aus") {
+                Toggle("Gestensteuerung (⌃⌥G)", isOn: $settings.gesturesEnabled)
+                Toggle("Sprachassistent hört auf „Hey Pavi“ / „Hey Claude“", isOn: $settings.voiceEnabled)
+                Toggle("Kamerabild mit Hand-Skelett anzeigen", isOn: $settings.showPreview)
+            }
+            Section("Tastenkürzel") {
+                LabeledContent("Sprachassistent jetzt / Sprechen stoppen", value: "⌃⌥ Leertaste")
+                LabeledContent("Gestensteuerung an/aus", value: "⌃⌥ G")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func permissionRow(_ name: String, _ why: String, _ ok: Bool, _ pane: Permissions.Pane) -> some View {
+        HStack {
+            Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(ok ? .green : .red)
+            VStack(alignment: .leading) {
+                Text(name)
+                Text(why).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if !ok { Button("Öffnen …") { Permissions.open(pane) } }
+        }
+    }
+
+    // MARK: Gesten
+
+    private var gestures: some View {
+        Form {
+            Section("Zeiger") {
+                slider("Zeigertempo", value: $settings.activeArea, in: 0.2...0.8, left: "schnell", right: "präzise")
+                slider("Glättung", value: $settings.smoothing, in: 0.2...3.0, left: "ruhig", right: "direkt")
+                slider("Klick-Empfindlichkeit", value: $settings.pinchThreshold, in: 0.18...0.45, left: "genau", right: "leicht")
+            }
+            Section("Scrollen & Wischen") {
+                slider("Scrolltempo", value: $settings.scrollSpeed, in: 0.4...5, left: "langsam", right: "schnell")
+                Toggle("Scrollrichtung umkehren", isOn: $settings.invertScroll)
+                Toggle("Wischgesten (Schreibtisch wechseln, Mission Control)", isOn: $settings.swipesEnabled)
+            }
+            Section("Kamera") {
+                Toggle("Kamerabild spiegeln (bei normalen Webcams an lassen)", isOn: $settings.mirrorCamera)
+                Toggle("Messwerte im Kamerafenster anzeigen (zum Feintuning)", isOn: $settings.showDebug)
+            }
+            Section("Gesten") {
+                Text("""
+                ✋ Hand bewegen → Zeiger · 👌 Daumen+Zeigefinger → Klick (2× = Doppelklick, halten+bewegen = Ziehen) · \
+                Daumen+Mittelfinger → Rechtsklick · ✌️ Zwei Finger bewegen → Scrollen · ✊ Faust → Zeiger anhalten · \
+                🖐 schnell links/rechts wischen → Schreibtisch wechseln, nach oben → Mission Control · 🤙 halten → Sprachassistent
+                """).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, left: String, right: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            HStack {
+                Text(left).font(.caption).foregroundStyle(.secondary)
+                Slider(value: value, in: range)
+                Text(right).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: Sprache
+
+    private var voice: some View {
+        Form {
+            Section("Aktivierung") {
+                TextField("Zusätzliche Weckwörter (mit Komma getrennt)", text: $settings.extraWakeWords)
+                slider("Pause bis Kommando-Ende", value: $settings.silenceTimeout, in: 0.8...3.0, left: "kurz", right: "lang")
+                Text("Standard: „Hey Pavi“, „Hey Claude“ (auch „Hallo …“, „Okay …“). Zusätzlich: 🤙-Geste oder ⌃⌥ Leertaste.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Stimme") {
+                Picker("Stimme", selection: $settings.voiceIdentifier) {
+                    Text("Automatisch (beste deutsche)").tag("")
+                    ForEach(Speaker.germanVoices(), id: \.identifier) { v in
+                        Text("\(v.name) (\(qualityName(v.quality)))").tag(v.identifier)
+                    }
+                }
+                slider("Sprechtempo", value: $settings.speechRate, in: 0.35...0.65, left: "langsam", right: "schnell")
+                Button("Stimme testen", action: testVoice)
+                Text("Bessere Stimmen: Systemeinstellungen → Bedienungshilfen → Gesprochene Inhalte → Systemstimme → Stimmen verwalten (z. B. „Anna (Premium)“).")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func qualityName(_ q: AVSpeechSynthesisVoiceQuality) -> String {
+        switch q {
+        case .premium: "Premium"
+        case .enhanced: "Erweitert"
+        default: "Standard"
+        }
+    }
+
+    // MARK: Claude
+
+    private var claude: some View {
+        Form {
+            Section("Claude Code") {
+                TextField("Pfad zur claude-CLI (leer = automatisch suchen)", text: $settings.claudePath)
+                if let found = locator.found {
+                    Text("Verwendet: \(found)").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                } else {
+                    Text("Nicht gefunden – installiere Claude Code oder trag den Pfad ein.").font(.caption).foregroundStyle(.red)
+                }
+                Button("Neu suchen") { locator.refresh(custom: settings.claudePath) }
+                Picker("Modell", selection: $settings.claudeModel) {
+                    Text("Standard").tag("")
+                    Text("Haiku (am schnellsten)").tag("haiku")
+                    Text("Sonnet (schnell & klug)").tag("sonnet")
+                    Text("Opus (am klügsten)").tag("opus")
+                }
+                TextField("Arbeitsordner", text: $settings.claudeWorkDir)
+            }
+            Section("Was darf Claude am Mac tun?") {
+                Toggle("Volle Kontrolle – alle Werkzeuge ohne Rückfrage", isOn: $settings.claudeFullAccess)
+                if settings.claudeFullAccess {
+                    Text("⚠️ Claude darf dann beliebige Befehle ausführen und Dateien ändern, ohne zu fragen. Nur einschalten, wenn du das wirklich willst.")
+                        .font(.caption).foregroundStyle(.orange)
+                } else {
+                    TextField("Erlaubte Werkzeuge", text: $settings.claudeAllowedTools, axis: .vertical)
+                        .lineLimit(2...4)
+                        .font(.system(.body, design: .monospaced))
+                    HStack {
+                        Text("Komma-getrennt, Claude-Code-Syntax, z. B. Bash(open:*).").font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Standard") { settings.claudeAllowedTools = AppSettings.defaultAllowedTools }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}

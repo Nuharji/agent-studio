@@ -1,0 +1,167 @@
+import AppKit
+import Carbon
+import Combine
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let settings = AppSettings.shared
+    let permissions = Permissions()
+    lazy var gestures = GestureController()
+    lazy var voice = VoiceAssistant(settings: settings)
+
+    private var statusItem: NSStatusItem!
+    private var hud: HUDPanel!
+    private var settingsWindow: NSWindow?
+    private var cancellables = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        setupStatusItem()
+
+        hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings))
+        hud.orderFrontRegardless()
+
+        gestures.input.onVoice = { [weak self] in
+            DispatchQueue.main.async { self?.voice.activate() }
+        }
+        voice.onGestures = { [weak self] on in self?.settings.gesturesEnabled = on }
+
+        // Einstellungen live übernehmen.
+        settings.objectWillChange
+            .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
+            .sink { [weak self] _ in self?.apply() }
+            .store(in: &cancellables)
+        voice.$state.sink { [weak self] _ in DispatchQueue.main.async { self?.updateIcon() } }.store(in: &cancellables)
+        gestures.$running.sink { [weak self] _ in DispatchQueue.main.async { self?.updateIcon() } }.store(in: &cancellables)
+
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.hud.reposition()
+            self?.apply()
+        }
+
+        HotKeys.shared.register(keyCode: kVK_Space, modifiers: controlKey | optionKey) { [weak self] in self?.voice.activate() }
+        HotKeys.shared.register(keyCode: kVK_ANSI_G, modifiers: controlKey | optionKey) { [weak self] in
+            guard let self else { return }
+            self.settings.gesturesEnabled.toggle()
+        }
+
+        permissions.refresh()
+        permissions.requestAll { [weak self] in
+            guard let self else { return }
+            self.apply()
+            if !self.permissions.allGranted { self.showSettings() }
+        }
+        // Bedienungshilfen werden oft erst später erlaubt → regelmäßig nachsehen.
+        Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let before = (self.permissions.accessibility, self.permissions.camera, self.permissions.voiceReady)
+            self.permissions.refresh()
+            if before != (self.permissions.accessibility, self.permissions.camera, self.permissions.voiceReady) {
+                self.apply()
+            }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        gestures.stop()
+        voice.stopEverything()
+    }
+
+    /// Einstellungen + Berechtigungen → laufende Dienste.
+    private func apply() {
+        gestures.apply(settings)
+        if settings.gesturesEnabled && permissions.camera {
+            gestures.start()
+            gestures.errorMessage = permissions.accessibility ? nil
+                : "Bedienungshilfen-Berechtigung fehlt – Pavi kann die Maus noch nicht steuern."
+        } else {
+            gestures.stop()
+            gestures.errorMessage = settings.gesturesEnabled && !permissions.camera ? "Kamera-Berechtigung fehlt." : nil
+        }
+        voice.configure(wakeEnabled: settings.voiceEnabled, authorized: permissions.voiceReady)
+        updateIcon()
+    }
+
+    // MARK: - Menüleiste
+
+    private func setupStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        updateIcon()
+    }
+
+    private func updateIcon() {
+        guard let button = statusItem?.button else { return }
+        let name: String
+        switch voice.state {
+        case .listening: name = "mic.fill"
+        case .thinking: name = "sparkles"
+        case .speaking: name = "speaker.wave.2.fill"
+        default: name = gestures.running ? "hand.raised.fill" : "hand.raised"
+        }
+        button.image = NSImage(systemSymbolName: name, accessibilityDescription: "Pavi")
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let header = NSMenuItem(title: "Pavi – \(voice.state.label)", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        menu.addItem(.separator())
+
+        let g = item("Gestensteuerung", #selector(toggleGestures))
+        g.state = settings.gesturesEnabled ? .on : .off
+        menu.addItem(g)
+        let v = item("Auf „Hey Pavi“ hören", #selector(toggleVoice))
+        v.state = settings.voiceEnabled ? .on : .off
+        menu.addItem(v)
+        let p = item("Kamerabild anzeigen", #selector(togglePreview))
+        p.state = settings.showPreview ? .on : .off
+        menu.addItem(p)
+        menu.addItem(.separator())
+        menu.addItem(item("Jetzt sprechen  (⌃⌥ Leertaste)", #selector(talk)))
+        menu.addItem(item("Neues Gespräch", #selector(newConversation)))
+        menu.addItem(item("Stopp", #selector(stopVoice)))
+        menu.addItem(.separator())
+        menu.addItem(item("Einstellungen …", #selector(openSettings), key: ","))
+        menu.addItem(item("Pavi beenden", #selector(quit), key: "q"))
+    }
+
+    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        i.target = self
+        return i
+    }
+
+    @objc private func toggleGestures() { settings.gesturesEnabled.toggle() }
+    @objc private func toggleVoice() { settings.voiceEnabled.toggle() }
+    @objc private func togglePreview() { settings.showPreview.toggle() }
+    @objc private func talk() { voice.activate() }
+    @objc private func newConversation() { voice.newConversation() }
+    @objc private func stopVoice() { voice.stopEverything() }
+    @objc private func openSettings() { showSettings() }
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    private func showSettings() {
+        if settingsWindow == nil {
+            let view = SettingsView(settings: settings, permissions: permissions, locator: ClaudeLocator()) { [weak self] in
+                let s = Speaker()
+                s.rate = Float(self?.settings.speechRate ?? 0.52)
+                s.voiceIdentifier = self?.settings.voiceIdentifier ?? ""
+                s.say("Hallo, ich bin Pavi. So klinge ich.")
+                self?.testSpeaker = s
+            }
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            w.title = "Pavi – Einstellungen"
+            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            settingsWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private var testSpeaker: Speaker?
+}

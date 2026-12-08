@@ -1,0 +1,140 @@
+import AVFoundation
+import Speech
+
+/// Kontinuierliche deutsche Spracherkennung vom Mikrofon.
+final class SpeechListener {
+    private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
+    private let audioEngine = AVAudioEngine()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var generation = 0
+
+    /// Gesamttranskript der laufenden Erkennung (Main-Thread).
+    var onText: ((String) -> Void)?
+    /// Erkennung ist beendet (Fehler, Ende oder Zeitlimit) (Main-Thread).
+    var onEnded: ((Error?) -> Void)?
+
+    private(set) var isRunning = false
+
+    enum ListenerError: LocalizedError {
+        case unavailable, noMicrophone
+        var errorDescription: String? {
+            switch self {
+            case .unavailable: "Deutsche Spracherkennung ist gerade nicht verfügbar."
+            case .noMicrophone: "Kein Mikrofon verfügbar."
+            }
+        }
+    }
+
+    func start() throws {
+        stop()
+        guard let recognizer, recognizer.isAvailable else { throw ListenerError.unavailable }
+        generation += 1
+        let gen = generation
+
+        let req = SFSpeechAudioBufferRecognitionRequest()
+        req.shouldReportPartialResults = true
+        req.taskHint = .dictation
+        if recognizer.supportsOnDeviceRecognition {
+            req.requiresOnDeviceRecognition = true
+        }
+        request = req
+
+        let input = audioEngine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw ListenerError.noMicrophone }
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            req.append(buffer)
+        }
+        audioEngine.prepare()
+        do {
+            try audioEngine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+
+        task = recognizer.recognitionTask(with: req) { [weak self] result, error in
+            let text = result?.bestTranscription.formattedString
+            let ended = error != nil || (result?.isFinal ?? false)
+            DispatchQueue.main.async {
+                guard let self, gen == self.generation else { return }
+                if let text { self.onText?(text) }
+                if ended {
+                    self.stop()
+                    self.onEnded?(error)
+                }
+            }
+        }
+        isRunning = true
+    }
+
+    func stop() {
+        generation += 1
+        task?.cancel()
+        task = nil
+        request?.endAudio()
+        request = nil
+        if audioEngine.isRunning { audioEngine.stop() }
+        audioEngine.inputNode.removeTap(onBus: 0)
+        isRunning = false
+    }
+}
+
+/// Sprachausgabe mit der besten installierten deutschen Stimme.
+final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+    private let synth = AVSpeechSynthesizer()
+    private var pending = 0
+    var rate: Float = 0.52
+    var voiceIdentifier: String = ""
+
+    /// Alles Gesagte ist fertig (Main-Thread).
+    var onIdle: (() -> Void)?
+
+    override init() {
+        super.init()
+        synth.delegate = self
+    }
+
+    var isSpeaking: Bool { pending > 0 }
+
+    static func germanVoices() -> [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix("de") }
+            .sorted { $0.quality.rawValue > $1.quality.rawValue }
+    }
+
+    private var voice: AVSpeechSynthesisVoice? {
+        if !voiceIdentifier.isEmpty, let v = AVSpeechSynthesisVoice(identifier: voiceIdentifier) { return v }
+        return Self.germanVoices().first ?? AVSpeechSynthesisVoice(language: "de-DE")
+    }
+
+    func say(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let u = AVSpeechUtterance(string: trimmed)
+        u.voice = voice
+        u.rate = rate
+        u.postUtteranceDelay = 0.05
+        pending += 1
+        synth.speak(u)
+    }
+
+    func stop() {
+        synth.stopSpeaking(at: .immediate)
+        // didCancel setzt pending zurück; zur Sicherheit auch hier.
+        pending = 0
+    }
+
+    private func finished() {
+        DispatchQueue.main.async {
+            // Nach stop() ist pending schon 0: dann kein weiteres onIdle.
+            guard self.pending > 0 else { return }
+            self.pending -= 1
+            if self.pending == 0 { self.onIdle?() }
+        }
+    }
+
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { finished() }
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { finished() }
+}

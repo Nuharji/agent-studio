@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>Pavi</string>
+    <key>CFBundleDisplayName</key>
+    <string>Pavi</string>
+    <key>CFBundleIdentifier</key>
+    <string>app.pavi.Pavi</string>
+    <key>CFBundleExecutable</key>
+    <string>Pavi</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSCameraUsageDescription</key>
+    <string>Pavi erkennt über die Kamera deine Handgesten, um den Mac zu steuern. Die Bilder werden nur lokal ausgewertet und nirgends gespeichert.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Pavi hört auf das Weckwort „Hey Pavi“ und nimmt deine Sprachbefehle auf.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Pavi wandelt deine Sprachbefehle in Text um – wenn möglich direkt auf dem Mac.</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Der Sprachassistent kann auf deinen Wunsch andere Apps steuern (z. B. Musik abspielen oder Erinnerungen anlegen).</string>
+</dict>
+</plist>

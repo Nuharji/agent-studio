@@ -1,0 +1,50 @@
+import AppKit
+import PaviCore
+
+let args = CommandLine.arguments
+
+if args.contains("--diagnose") {
+    // Pavi.app/Contents/MacOS/Pavi --diagnose → zeigt Berechtigungen und gefundene Claude-CLI.
+    let p = Permissions()
+    p.refresh()
+    func mark(_ b: Bool) -> String { b ? "✓" : "✗" }
+    print("Kamera           \(mark(p.camera))")
+    print("Mikrofon         \(mark(p.microphone))")
+    print("Spracherkennung  \(mark(p.speech))")
+    print("Bedienungshilfen \(mark(p.accessibility))")
+    print("Claude Code      \(ClaudeRunner.locate(custom: AppSettings.shared.claudePath) ?? "nicht gefunden")")
+    print("Deutsche Stimmen \(Speaker.germanVoices().prefix(3).map(\.name).joined(separator: ", "))")
+    exit(0)
+}
+
+if let i = args.firstIndex(of: "--ask"), i + 1 < args.count {
+    // Pavi.app/Contents/MacOS/Pavi --ask "Frage" [--silent] → testet die Claude-Kette ohne Mikrofon.
+    let question = args[i + 1]
+    let silent = args.contains("--silent")
+    let s = AppSettings.shared
+    guard let exe = ClaudeRunner.locate(custom: s.claudePath) else { print("Claude Code nicht gefunden"); exit(1) }
+    let runner = ClaudeRunner()
+    let speaker = Speaker()
+    var done = false
+    speaker.onIdle = { if done { exit(0) } }
+    let command = CommandParser.parse(question)
+    print("Befehl: \(command)")
+    let opts = ClaudeRunner.Options(executable: exe, model: s.claudeModel, workDir: s.claudeWorkDir,
+                                    allowedTools: s.claudeAllowedTools, fullAccess: s.claudeFullAccess)
+    runner.ask(question, options: opts, onEvent: { e in
+        print("→ \(e)")
+        if !silent, case .result(let text, _, _) = e { speaker.say(SpeechText.clean(text)) }
+    }, onFinish: { err in
+        if let err { print("Fehler: \(err)"); exit(1) }
+        done = true
+        if silent || !speaker.isSpeaking { exit(0) }
+    })
+    RunLoop.main.run()
+}
+
+// Normale App: Menüleisten-App (kein Dock-Symbol, siehe LSUIElement in Info.plist).
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
