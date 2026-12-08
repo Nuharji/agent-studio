@@ -606,3 +606,14 @@ func runScissors(_ d: ScissorsDetector, _ steps: [([HandFrame], Int)], start: Do
 @Test func newTimerIsNotResume() {
     #expect(CommandParser.parse("setz einen Timer auf 5 Minuten") == .timer(seconds: 300, label: nil))
 }
+
+@Test func parsesHUDToggle() {
+    #expect(CommandParser.parse("HUD ausblenden") == .hud(false))
+    #expect(CommandParser.parse("blende die Anzeige aus") == .hud(false))
+    #expect(CommandParser.parse("versteck dich") == .hud(false))
+    #expect(CommandParser.parse("HUD wieder einblenden") == .hud(true))
+    #expect(CommandParser.parse("zeig dich wieder") == .hud(true))
+    // Kamerabild bleibt eigener Befehl
+    #expect(CommandParser.parse("Kamerabild ausblenden") == .preview(false))
+    #expect(CommandParser.parse("Gesten aus") == .gestures(false))
+}

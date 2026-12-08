@@ -25,8 +25,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
         let hotspot = HUDHotspot()
         hotspot.onToggle = { [weak self] in self?.settings.showPreview.toggle() }
+        hotspot.onHide = { [weak self] in
+            NSSound(named: "Pop")?.play()
+            self?.settings.hudVisible = false
+        }
         hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings, timers: voice.timers, hotspot: hotspot), hotspot: hotspot)
-        hud.orderFrontRegardless()
+        if settings.hudVisible { hud.orderFrontRegardless() }
 
         gestures.input.onVoice = { [weak self] in
             DispatchQueue.main.async { self?.voice.activate() }
@@ -34,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         voice.onGestures = { [weak self] on in self?.settings.gesturesEnabled = on }
         voice.onVoiceEnabled = { [weak self] on in self?.settings.voiceEnabled = on }
         voice.onPreview = { [weak self] on in self?.settings.showPreview = on }
+        voice.onHUD = { [weak self] on in self?.settings.hudVisible = on }
         voice.onCalibrate = { [weak self] in self?.showCalibration() }
         gestures.onScissors = { [weak self] in self?.openWebsite() }
         calibration.onEnd = { [weak self] in self?.apply() }
@@ -59,6 +64,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         // Kamerabild minimieren / aufklappen.
         HotKeys.shared.register(keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey) { [weak self] in
             self?.settings.showPreview.toggle()
+        }
+        // HUD komplett aus-/einblenden.
+        HotKeys.shared.register(keyCode: kVK_ANSI_A, modifiers: controlKey | optionKey) { [weak self] in
+            self?.settings.hudVisible.toggle()
         }
         HotKeys.shared.register(keyCode: kVK_ANSI_H, modifiers: controlKey | optionKey) { [weak self] in
             self?.showHistory()
@@ -104,6 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             gestures.errorMessage = settings.gesturesEnabled && !permissions.camera ? "Kamera-Berechtigung fehlt." : nil
         }
         voice.configure(wakeEnabled: settings.voiceEnabled, authorized: permissions.voiceReady)
+        if settings.hudVisible != hud.isVisible {
+            if settings.hudVisible { hud.reposition(); hud.orderFrontRegardless() } else { hud.orderOut(nil) }
+        }
         if appliedLoginItem != settings.launchAtLogin {
             appliedLoginItem = settings.launchAtLogin
             if let error = LoginItem.set(settings.launchAtLogin) { NSLog("Pavi Autostart: \(error)") }
@@ -148,6 +160,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let v = item("Auf „Hey Pavi“ hören", #selector(toggleVoice))
         v.state = settings.voiceEnabled ? .on : .off
         menu.addItem(v)
+        let h = item("HUD anzeigen  (⌃⌥ A)", #selector(toggleHUD))
+        h.state = settings.hudVisible ? .on : .off
+        menu.addItem(h)
         let p = item("Kamerabild anzeigen  (⌃⌥ K)", #selector(togglePreview))
         p.state = settings.showPreview ? .on : .off
         menu.addItem(p)
@@ -233,6 +248,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func toggleGestures() { settings.gesturesEnabled.toggle() }
     @objc private func toggleVoice() { settings.voiceEnabled.toggle() }
     @objc private func togglePreview() { settings.showPreview.toggle() }
+    @objc private func toggleHUD() { settings.hudVisible.toggle() }
     @objc private func talk() { voice.activate() }
     @objc private func newConversation() { voice.newConversation() }
     @objc private func stopVoice() { voice.stopEverything() }

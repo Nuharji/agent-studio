@@ -94,6 +94,7 @@ public enum LocalCommand: Equatable, Sendable {
     case voice(Bool)         // Spracherkennung (Weckwort) an/aus
     case allFeatures(Bool)   // beides
     case preview(Bool)       // Kamerabild im HUD zeigen / minimieren
+    case hud(Bool)           // ganzes HUD ein-/ausblenden
     case calibrate           // Gesten-Kalibrierung öffnen
     case remember(String)    // „merk dir, dass …“
     case forget(String?)     // „vergiss das“ (nil = zuletzt gemerkt) / „vergiss, dass …“
@@ -140,6 +141,27 @@ public enum CommandParser {
         return nil
     }
 
+    /// „HUD ausblenden“, „Anzeige einblenden“, „versteck dich“, „zeig dich wieder“ …
+    static func parseHUD(_ lower: String) -> LocalCommand? {
+        let t = lower.trimmingCharacters(in: CharacterSet(charactersIn: " .,!?"))
+        if ["versteck dich", "verstecke dich", "blende dich aus", "mach dich unsichtbar", "unsichtbar"].contains(t) { return .hud(false) }
+        if ["zeig dich", "zeige dich", "zeig dich wieder", "zeige dich wieder", "blende dich ein", "blende dich wieder ein",
+            "mach dich sichtbar"].contains(t) { return .hud(true) }
+        let words = t.split(separator: " ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,!?")) }
+        guard words.count <= 6 else { return nil }
+        let set = Set(words)
+        let hudWords: Set<String> = ["hud", "hut", "hud-anzeige", "anzeige", "overlay", "oberfläche", "interface", "einblendung",
+                                     "pavi-anzeige", "bildschirmanzeige", "head-up-display", "headup-display"]
+        guard !set.isDisjoint(with: hudWords) else { return nil }
+        if !set.isDisjoint(with: ["ausblenden", "verstecken", "weg", "unsichtbar", "ausschalten", "aus", "schließen", "ausmachen"]) {
+            return .hud(false)
+        }
+        if !set.isDisjoint(with: ["einblenden", "zeigen", "anzeigen", "sichtbar", "einschalten", "an", "ein", "anmachen", "wieder"]) {
+            return .hud(true)
+        }
+        return nil
+    }
+
     static func parseToggle(_ lower: String) -> LocalCommand? {
         if ["hör nicht mehr zu", "hör auf zuzuhören", "hör auf zu zuhören", "nicht mehr zuhören"].contains(where: lower.contains) {
             return .voice(false)
@@ -177,6 +199,7 @@ public enum CommandParser {
         if let timer = TimerParser.parse(lower, original: original) { return timer }
         if let media = MusicParser.parseMedia(lower) { return media }
         if let music = MusicParser.parse(lower, original: original) { return music }
+        if let hud = parseHUD(lower) { return hud }
         if let preview = parsePreview(lower) { return preview }
         if let toggle = parseToggle(lower) { return toggle }
 

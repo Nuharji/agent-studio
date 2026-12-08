@@ -9,6 +9,8 @@ final class AppSettings: ObservableObject {
     // Gesten
     @Published var gesturesEnabled: Bool { didSet { d.set(gesturesEnabled, forKey: "gesturesEnabled") } }
     @Published var showPreview: Bool { didSet { d.set(showPreview, forKey: "showPreview") } }
+    /// Ganzes HUD sichtbar (⌃⌥ A, „HUD ausblenden“, ✕ im HUD).
+    @Published var hudVisible: Bool { didSet { d.set(hudVisible, forKey: "hudVisible") } }
     /// Für die Gestenerkennung: Hand nach rechts → Zeiger nach rechts (bei normalen Webcams an).
     @Published var mirrorCamera: Bool { didSet { d.set(mirrorCamera, forKey: "mirrorCamera") } }
     /// Nur Anzeige: Kamerabild wie ein Spiegel zeigen.
@@ -114,6 +116,7 @@ final class AppSettings: ObservableObject {
 
         gesturesEnabled = bool("gesturesEnabled", true)
         showPreview = bool("showPreview", true)
+        hudVisible = bool("hudVisible", true)
         mirrorCamera = bool("mirrorCamera", true)
         mirrorPreview = bool("mirrorPreview", false)
         activeArea = dbl("activeArea", 0.45)

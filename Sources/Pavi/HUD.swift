@@ -6,19 +6,30 @@ import SwiftUI
 
 // MARK: - Fenster
 
-/// Die einzige klickbare Stelle im HUD: der Knopf zum Minimieren/Aufklappen des Kamerabilds.
+/// Die klickbaren Stellen im HUD: Kamerabild minimieren/aufklappen und HUD ausblenden.
 final class HUDHotspot {
+    enum Button: String { case camera, hide }
     /// Rahmen in SwiftUI-Koordinaten des HUD (Ursprung oben links), von der Ansicht gemeldet.
-    var rect: CGRect?
+    var rects: [Button: CGRect] = [:]
     var onToggle: (() -> Void)?
+    var onHide: (() -> Void)?
+
+    func press(_ b: Button) {
+        switch b {
+        case .camera: onToggle?()
+        case .hide: onHide?()
+        }
+    }
 }
 
 struct HotspotKey: PreferenceKey {
-    static let defaultValue: CGRect? = nil
-    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
+    static let defaultValue: [HUDHotspot.Button: CGRect] = [:]
+    static func reduce(value: inout [HUDHotspot.Button: CGRect], nextValue: () -> [HUDHotspot.Button: CGRect]) {
+        value.merge(nextValue()) { $1 }
+    }
 }
 
-/// Schwebendes Fenster oben rechts. Klicks gehen überall hindurch – außer auf den Minimieren-Knopf.
+/// Schwebendes Fenster oben rechts. Klicks gehen überall hindurch – außer auf die beiden kleinen Knöpfe.
 final class HUDPanel: NSPanel {
     static let size = NSSize(width: 290, height: 560)
     let hotspot: HUDHotspot
@@ -39,28 +50,26 @@ final class HUDPanel: NSPanel {
         host.frame = contentRect(forFrameRect: frame)
         contentView = host
         reposition()
-        // Nur wenn der Zeiger über dem Knopf ist, nimmt das Fenster Klicks an.
+        // Nur wenn der Zeiger über einem Knopf ist, nimmt das Fenster Klicks an.
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            let over = self.hotspotScreenRect()?.contains(NSEvent.mouseLocation) ?? false
+            guard let self, self.isVisible else { return }
+            let mouse = NSEvent.mouseLocation
+            let over = self.windowRects().contains { self.convertToScreen($0.value).contains(mouse) }
             if self.ignoresMouseEvents == over { self.ignoresMouseEvents = !over }
         }
     }
 
-    private func hotspotWindowRect() -> CGRect? {
-        guard let r = hotspot.rect else { return nil }
+    private func windowRects() -> [HUDHotspot.Button: CGRect] {
         let h = contentView?.bounds.height ?? Self.size.height
-        return CGRect(x: r.minX, y: h - r.maxY, width: r.width, height: r.height).insetBy(dx: -4, dy: -4)
-    }
-
-    private func hotspotScreenRect() -> CGRect? {
-        hotspotWindowRect().map { convertToScreen($0) }
+        return hotspot.rects.mapValues { r in
+            CGRect(x: r.minX, y: h - r.maxY, width: r.width, height: r.height).insetBy(dx: -4, dy: -4)
+        }
     }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown || event.type == .leftMouseUp,
-           let r = hotspotWindowRect(), r.contains(event.locationInWindow) {
-            if event.type == .leftMouseUp { hotspot.onToggle?() }
+           let hit = windowRects().first(where: { $0.value.contains(event.locationInWindow) }) {
+            if event.type == .leftMouseUp { hotspot.press(hit.key) }
             return
         }
         super.sendEvent(event)
@@ -201,7 +210,7 @@ struct HUDView: View {
         HUDBody(snap: snapshot) {
             CameraPreview(session: gestures.tracker.session, mirrored: settings.mirrorPreview)
         }
-        .onPreferenceChange(HotspotKey.self) { rect in hotspot.rect = rect }
+        .onPreferenceChange(HotspotKey.self) { rects in hotspot.rects = rects }
     }
 
     private var twoHandLabel: String? {
@@ -311,6 +320,7 @@ struct HUDBody<Camera: View>: View {
                     .foregroundStyle(PaviTheme.text)
                     .lineLimit(1)
                 HStack(spacing: 8) {
+                    hideButton
                     indicator("GESTEN", on: snap.gesturesRunning)
                     indicator("STIMME", on: snap.voiceEnabled)
                 }
@@ -417,16 +427,25 @@ struct HUDBody<Camera: View>: View {
 
     /// Minimieren (–) bzw. Kamerabild aufklappen (+). Klickbar, auch mit dem Gesten-Zeiger.
     private func toggleButton(expanded: Bool) -> some View {
+        hudButton(expanded ? "minus" : "plus", size: 16, id: .camera)
+    }
+
+    /// Blendet das ganze HUD aus (zurück mit ⌃⌥ A, über das Menü oder „HUD einblenden“).
+    private var hideButton: some View {
+        hudButton("xmark", size: 11, id: .hide)
+    }
+
+    private func hudButton(_ symbol: String, size: CGFloat, id: HUDHotspot.Button) -> some View {
         ZStack {
             Rectangle().fill(PaviTheme.accent.opacity(0.12))
             Rectangle().stroke(PaviTheme.accent.opacity(0.7), lineWidth: 1)
-            Image(systemName: expanded ? "minus" : "plus")
-                .font(.system(size: 8, weight: .bold))
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.5, weight: .bold))
                 .foregroundStyle(PaviTheme.accent)
         }
-        .frame(width: 16, height: 16)
+        .frame(width: size, height: size)
         .background(GeometryReader { g in
-            Color.clear.preference(key: HotspotKey.self, value: g.frame(in: .global))
+            Color.clear.preference(key: HotspotKey.self, value: [id: g.frame(in: .global)])
         })
     }
 

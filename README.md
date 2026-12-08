@@ -99,6 +99,7 @@ Die Gesten laufen dabei weiter, und es bleibt eine kleine Leiste mit der erkannt
 - **⌃⌥ M**: Mini-Menü öffnen, z. B. um einzelne Gesten abzuschalten.
 - **⌃⌥ K**: Kamerabild minimieren bzw. aufklappen.
 - **⌃⌥ H**: Verlauf öffnen.
+- **⌃⌥ A**: HUD komplett aus- bzw. einblenden. Das geht auch mit dem kleinen **✕** im HUD (neben GESTEN/STIMME), per Sprache („HUD ausblenden“, „Anzeige einblenden“, „versteck dich“, „zeig dich wieder“) oder im ✋-Menü unter „HUD anzeigen“. Bei ausgeblendetem HUD laufen Gesten und Sprache weiter; den Zustand zeigt dann nur das Menüleisten-Symbol.
 
 Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 

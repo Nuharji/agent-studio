@@ -33,6 +33,7 @@ final class VoiceAssistant: ObservableObject {
     var onGestures: ((Bool) -> Void)?
     var onVoiceEnabled: ((Bool) -> Void)?
     var onPreview: ((Bool) -> Void)?
+    var onHUD: ((Bool) -> Void)?
     var onCalibrate: (() -> Void)?
 
     private let settings: AppSettings
@@ -418,6 +419,9 @@ final class VoiceAssistant: ObservableObject {
         case .preview(let on):
             onPreview?(on)
             reply(on ? "Kamerabild ist wieder da\(n)." : "Kamerabild ist minimiert\(n).")
+        case .hud(let on):
+            onHUD?(on)
+            reply(on ? "Da bin ich wieder\(n)." : "HUD ist ausgeblendet\(n). Zurück holst du es mit Control Option A oder „HUD einblenden“.")
         case .allFeatures(let on):
             onGestures?(on)
             onVoiceEnabled?(on)

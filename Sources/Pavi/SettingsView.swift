@@ -60,12 +60,17 @@ struct SettingsView: View {
             Section("Ein/Aus") {
                 Toggle("Gestensteuerung (⌃⌥G)", isOn: $settings.gesturesEnabled)
                 Toggle("Sprachassistent hört auf „Hey Pavi“ / „Hey Claude“", isOn: $settings.voiceEnabled)
+                Toggle("HUD anzeigen (⌃⌥ A)", isOn: $settings.hudVisible)
                 Toggle("Kamerabild mit Hand-Skelett anzeigen", isOn: $settings.showPreview)
                 Toggle("Beim Anmelden automatisch starten", isOn: $settings.launchAtLogin)
             }
             Section("Tastenkürzel") {
                 LabeledContent("Sprachassistent jetzt / Sprechen stoppen", value: "⌃⌥ Leertaste")
                 LabeledContent("Gestensteuerung an/aus", value: "⌃⌥ G")
+                LabeledContent("HUD aus-/einblenden", value: "⌃⌥ A")
+                LabeledContent("Kamerabild minimieren", value: "⌃⌥ K")
+                LabeledContent("Verlauf", value: "⌃⌥ H")
+                LabeledContent("Mini-Menü", value: "⌃⌥ M")
             }
         }
         .formStyle(.grouped)
