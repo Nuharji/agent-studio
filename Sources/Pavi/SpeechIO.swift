@@ -112,6 +112,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
     private var pending = 0
     var rate: Float = 0.52
     var voiceIdentifier: String = ""
+    /// Tonhöhe (1 = normal).
+    var pitch: Float = 1.0
 
     /// Alles Gesagte ist fertig (Main-Thread).
     var onIdle: (() -> Void)?
@@ -123,8 +125,9 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
 
     var isSpeaking: Bool { pending > 0 }
 
-    /// Deutsche Stimmen, die natürlichste zuerst: Premium > Erweitert > normale Apple-Stimmen
+    /// Deutsche Stimmen, die natürlichste zuerst: neuronale Siri-Stimmen > Premium > Erweitert > normale Apple-Stimmen
     /// (z. B. Anna) > die roboterhaften „Eloquence“-Stimmen (Shelley, Eddy, Grandpa …).
+    /// Weibliche Stimmen leicht bevorzugt (passend zum Avatar).
     static func germanVoices() -> [AVSpeechSynthesisVoice] {
         func score(_ v: AVSpeechSynthesisVoice) -> Int {
             var s = 0
@@ -133,6 +136,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
             case .enhanced: s += 200
             default: break
             }
+            if isNeural(v) { s += 500 }
+            if v.gender == .female { s += 5 }
             if v.identifier.contains("eloquence") { s -= 100 }
             if v.identifier.contains("siri") { s += 50 }
             if v.language == "de-DE" { s += 10 }
@@ -143,9 +148,20 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
             .sorted { (score($0), $1.name) > (score($1), $0.name) }
     }
 
+    /// Apples neuronale Stimmen („Voice 3“ …) – klingen wie Siri.
+    static func isNeural(_ v: AVSpeechSynthesisVoice) -> Bool { v.identifier.contains("neural") }
+
+    /// Lesbarer Name: neuronale Stimmen heißen sonst nur „Voice 3“.
+    static func displayName(_ v: AVSpeechSynthesisVoice) -> String {
+        let gender = v.gender == .female ? "weiblich" : v.gender == .male ? "männlich" : nil
+        if isNeural(v) { return "Siri-Stimme \(v.name.filter(\.isNumber)) (neuronal\(gender.map { ", \($0)" } ?? ""))" }
+        let q = v.quality == .premium ? "Premium" : v.quality == .enhanced ? "Erweitert" : "Standard"
+        return v.name.contains("(") ? v.name : "\(v.name) (\(q))"
+    }
+
     /// Ist mindestens eine hochwertige (Erweitert/Premium) deutsche Stimme installiert?
     static var hasHighQualityGermanVoice: Bool {
-        germanVoices().contains { $0.quality == .enhanced || $0.quality == .premium }
+        germanVoices().contains { $0.quality == .enhanced || $0.quality == .premium || isNeural($0) }
     }
 
     private var voice: AVSpeechSynthesisVoice? {
@@ -163,7 +179,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable 
             let u = AVSpeechUtterance(string: sentence)
             u.voice = v
             u.rate = rate
-            u.pitchMultiplier = 1.0
+            u.pitchMultiplier = pitch
             u.volume = 1.0
             u.prefersAssistiveTechnologySettings = false
             u.postUtteranceDelay = i == sentences.count - 1 ? 0.05 : (sentence.hasSuffix("?") ? 0.22 : 0.16)

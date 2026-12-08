@@ -231,10 +231,11 @@ struct SettingsView: View {
                 Picker("Stimme", selection: $settings.voiceIdentifier) {
                     Text("Automatisch (beste deutsche)").tag("")
                     ForEach(Speaker.germanVoices(), id: \.identifier) { v in
-                        Text("\(v.name) (\(qualityName(v.quality)))").tag(v.identifier)
+                        Text(Speaker.displayName(v)).tag(v.identifier)
                     }
                 }
                 slider("Sprechtempo", value: $settings.speechRate, in: 0.35...0.65, left: "langsam", right: "schnell")
+                slider("Tonhöhe", value: $settings.speechPitch, in: 0.85...1.25, left: "tiefer", right: "höher")
                 Button("Stimme testen", action: testVoice)
                 if !Speaker.hasHighQualityGermanVoice {
                     Text("⚠️ Es ist nur eine einfache deutsche Stimme installiert – deshalb klingt Pavi blechern. Lade eine Premium-Stimme (z. B. „Anna (Premium)“ oder „Petra (Premium)“): Bedienungshilfen → Gesprochene Inhalte → Systemstimme → „i“ → Deutsch. Pavi nimmt sie danach automatisch.")
@@ -277,14 +278,6 @@ struct SettingsView: View {
                     "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent"]
         for s in urls {
             if let u = URL(string: s), NSWorkspace.shared.open(u) { return }
-        }
-    }
-
-    private func qualityName(_ q: AVSpeechSynthesisVoiceQuality) -> String {
-        switch q {
-        case .premium: "Premium"
-        case .enhanced: "Erweitert"
-        default: "Standard"
         }
     }
 

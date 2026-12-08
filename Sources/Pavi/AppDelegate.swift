@@ -326,6 +326,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                 let s = Speaker()
                 s.rate = Float(self?.settings.speechRate ?? 0.52)
                 s.voiceIdentifier = self?.settings.voiceIdentifier ?? ""
+                s.pitch = Float(self?.settings.speechPitch ?? 1)
                 let name = self?.settings.trimmedName ?? ""
                 s.say(name.isEmpty ? "Hallo, ich bin Pavi. So klinge ich." : "Hallo \(name), ich bin Pavi. So klinge ich.")
                 self?.testSpeaker = s

@@ -234,7 +234,7 @@ misst 10 Sekunden lang die Kamera und die Handerkennung, während du die Hand ru
 - **Zeiger bewegt sich nicht, obwohl die Hand erkannt wird:** Die Bedienungshilfen-Berechtigung fehlt. Nach einem Neubauen musst du sie neu erteilen (siehe oben).
 - **Weckwort wird nicht erkannt:** Unter *Systemeinstellungen → Tastatur → Diktat* muss Deutsch geladen sein. Alternativ trägst du eigene Weckwörter in den Einstellungen ein.
 - **Klicks lösen zu leicht oder zu schwer aus:** Passe den Regler *Klick-Empfindlichkeit* an.
-- **Stimme klingt blechern:** Pavi wählt automatisch die natürlichste installierte deutsche Stimme. Die einfachen Stimmen und die roboterhaften „Eloquence“-Stimmen (Shelley, Eddy, Grandpa …) kommen dabei zuletzt. Wirklich gut klingt es erst mit einer Premium-Stimme. Den Knopf zum Laden findest du unter *Einstellungen → Sprache → Stimmen laden …*.
+- **Stimme klingt blechern:** Pavi wählt automatisch die natürlichste installierte deutsche Stimme. Am besten klingen Apples neuronale **Siri-Stimmen**, die das System „Voice 3“ und „Voice 4“ nennt. Danach kommen Premium-Stimmen wie Petra. Die einfachen Stimmen und die roboterhaften „Eloquence“-Stimmen (Shelley, Eddy, Grandpa …) kommen zuletzt. Unter *Einstellungen → Sprache → Stimme* kannst du die Stimme, das Sprechtempo und die Tonhöhe einstellen. Den Knopf zum Laden weiterer Stimmen findest du dort unter *Stimmen laden …*.
 - **Andere Stimme gewünscht:** Wähle sie unter *Einstellungen → Sprache → Stimme* aus und probier sie mit „Stimme testen“.
 
 ## Entwicklung

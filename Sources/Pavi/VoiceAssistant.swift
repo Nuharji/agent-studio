@@ -106,6 +106,7 @@ final class VoiceAssistant: ObservableObject {
         let wakeEnabled = wakeEnabled && !matcher.isEmpty
         speaker.rate = Float(settings.speechRate)
         speaker.voiceIdentifier = settings.voiceIdentifier
+        speaker.pitch = Float(settings.speechPitch)
         let changed = wakeEnabled != self.wakeEnabled || authorized != self.authorized
         self.wakeEnabled = wakeEnabled
         self.authorized = authorized

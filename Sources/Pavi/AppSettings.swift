@@ -84,6 +84,7 @@ final class AppSettings: ObservableObject {
     @Published var silenceTimeout: Double { didSet { d.set(silenceTimeout, forKey: "silenceTimeout") } }
     @Published var speechRate: Double { didSet { d.set(speechRate, forKey: "speechRate") } }
     @Published var voiceIdentifier: String { didSet { d.set(voiceIdentifier, forKey: "voiceIdentifier") } }
+    @Published var speechPitch: Double { didSet { d.set(speechPitch, forKey: "speechPitch") } }
     /// „Spiele …“ ohne Dienst: youtubeMusic, youtube oder "" (Claude entscheidet).
     @Published var musicService: String { didSet { d.set(musicService, forKey: "musicService") } }
     var defaultMusicService: MusicService? { MusicService(rawValue: musicService) }
@@ -151,6 +152,7 @@ final class AppSettings: ObservableObject {
         silenceTimeout = dbl("silenceTimeout", 1.4)
         speechRate = dbl("speechRate", 0.5)
         voiceIdentifier = str("voiceIdentifier", "")
+        speechPitch = dbl("speechPitch", 1.0)
         bargeIn = bool("bargeIn", true)
         followUp = bool("followUp", true)
         musicService = str("musicService", MusicService.youtubeMusic.rawValue)
