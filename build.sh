@@ -31,8 +31,15 @@ cp Resources/Info.plist "$APP_STAGE/Contents/Info.plist"
 [[ -f Resources/AppIcon.icns ]] && cp Resources/AppIcon.icns "$APP_STAGE/Contents/Resources/AppIcon.icns"
 xattr -cr "$APP_STAGE"
 
-echo "▸ Signiere (ad hoc) …"
-codesign --force --sign - --identifier app.pavi.Pavi "$APP_STAGE"
+# Feste Signatur (scripts/create-signing-cert.sh), damit Berechtigungen Neubauten überleben.
+SIGN_HASH="$(security find-identity -p codesigning 2>/dev/null | awk '/"Pavi Local Signing"/ {print $2; exit}')"
+if [[ -n "$SIGN_HASH" ]]; then
+  echo "▸ Signiere mit „Pavi Local Signing“ …"
+  codesign --force --sign "$SIGN_HASH" --identifier app.pavi.Pavi --timestamp=none "$APP_STAGE"
+else
+  echo "▸ Signiere (ad hoc) – Tipp: ./scripts/create-signing-cert.sh, damit Berechtigungen Neubauten überleben"
+  codesign --force --sign - --identifier app.pavi.Pavi "$APP_STAGE"
+fi
 
 echo "▸ Installiere nach $DEST/Pavi.app …"
 mkdir -p "$DEST"

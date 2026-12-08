@@ -24,7 +24,7 @@ Das HUD oben rechts ist türkis-grün und kantig gestaltet. Der Kern rechts oben
 ./build.sh run
 ```
 
-Das Skript baut die App, signiert sie ad hoc, installiert sie nach `~/Applications/Pavi.app` und startet sie. Nötig sind nur die Xcode Command Line Tools; Xcode selbst brauchst du nicht.
+Das Skript baut die App, signiert sie, installiert sie nach `~/Applications/Pavi.app` und startet sie. Nötig sind nur die Xcode Command Line Tools; Xcode selbst brauchst du nicht.
 
 Beim ersten Start fragt Pavi nach diesen Berechtigungen:
 
@@ -35,7 +35,13 @@ Beim ersten Start fragt Pavi nach diesen Berechtigungen:
 | Spracherkennung | Sprache in Text umwandeln |
 | **Bedienungshilfen** | Maus und Tastatur steuern. Musst du unter *Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen* selbst für **Pavi** einschalten. |
 
-> **Wichtig nach jedem Neubauen:** Die App ist nur ad hoc signiert, deshalb erkennt macOS sie nach jedem `./build.sh` als neue App. Dann unter *Bedienungshilfen* den alten Pavi-Eintrag mit „–“ entfernen und Pavi neu erlauben. Kamera und Mikrofon fragt Pavi bei Bedarf von selbst erneut an.
+> **Feste Signatur, damit Berechtigungen erhalten bleiben:** Lege einmalig ein eigenes Signatur-Zertifikat an:
+>
+> ```bash
+> ./scripts/create-signing-cert.sh
+> ```
+>
+> Das Zertifikat heißt „Pavi Local Signing“, liegt in deinem Anmelde-Schlüsselbund und gilt nur auf diesem Mac. `build.sh` nimmt es automatisch. Danach erkennt macOS jede neu gebaute Version als dieselbe App, und deine Berechtigungen bleiben erhalten. Ohne Zertifikat signiert `build.sh` ad hoc. Dann musst du nach jedem Neubauen unter *Bedienungshilfen* den Pavi-Eintrag mit „–“ entfernen und Pavi neu erlauben.
 
 Den Status aller Berechtigungen siehst du in den Einstellungen unter *Allgemein*. Du erreichst sie über das Menüleisten-Symbol ✋ → *Einstellungen …*.
 
