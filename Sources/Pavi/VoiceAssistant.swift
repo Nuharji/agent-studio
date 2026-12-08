@@ -31,6 +31,7 @@ final class VoiceAssistant: ObservableObject {
 
     /// Vom AppDelegate gesetzt.
     var onGestures: ((Bool) -> Void)?
+    var onVoiceEnabled: ((Bool) -> Void)?
 
     private let settings: AppSettings
     private let listener = SpeechListener()
@@ -230,6 +231,15 @@ final class VoiceAssistant: ObservableObject {
         case .gestures(let on):
             onGestures?(on)
             reply(on ? "Gestensteuerung ist an." : "Gestensteuerung ist aus.")
+        case .voice(let on):
+            onVoiceEnabled?(on)
+            reply(on ? "Ich höre wieder auf Hey Pavi."
+                     : "Ich höre nicht mehr auf Hey Pavi. Hol mich mit der Telefon-Geste oder Control Option Leertaste zurück.")
+        case .allFeatures(let on):
+            onGestures?(on)
+            onVoiceEnabled?(on)
+            reply(on ? "Gesten und Spracherkennung sind an."
+                     : "Gesten und Spracherkennung sind aus. Mit Control Option Leertaste kannst du mich zurückholen.")
         case .openApp(let name):
             if let url = AppFinder.find(name) {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())

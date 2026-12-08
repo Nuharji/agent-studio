@@ -62,7 +62,9 @@ public struct WakeWordMatcher: Sendable {
 public enum LocalCommand: Equatable, Sendable {
     case stop
     case newConversation
-    case gestures(Bool)
+    case gestures(Bool)      // Gestensteuerung an/aus
+    case voice(Bool)         // Spracherkennung (Weckwort) an/aus
+    case allFeatures(Bool)   // beides
     case openApp(String)
     case type(String)
     case key(String)
@@ -72,6 +74,30 @@ public enum LocalCommand: Equatable, Sendable {
 public enum CommandParser {
     private static func strip(_ s: String) -> String {
         s.trimmingCharacters(in: CharacterSet(charactersIn: " .,!?"))
+    }
+
+    /// "Gesten aus", "Spracherkennung an", "Kamera ausschalten", "alles aus", "hör nicht mehr zu" …
+    /// Nur kurze Sätze, damit längere Anfragen an Claude ("erklär mir, wie man die Kamera anschaltet") nicht abgefangen werden.
+    static func parseToggle(_ lower: String) -> LocalCommand? {
+        if ["hör nicht mehr zu", "hör auf zuzuhören", "hör auf zu zuhören", "nicht mehr zuhören"].contains(where: lower.contains) {
+            return .voice(false)
+        }
+        let words = lower.split(separator: " ").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,!?")) }
+        guard words.count <= 6 else { return nil }
+        let gestureWords = ["geste", "gesten", "gestensteuerung", "gestenerkennung", "handsteuerung", "handerkennung", "kamera", "hände", "handgesten"]
+        let voiceWords = ["spracherkennung", "stimmerkennung", "sprachsteuerung", "sprachassistent", "sprachassistenten", "assistent",
+                          "weckwort", "mikrofon", "sprache", "stimme", "zuhören", "spracheingabe"]
+        let on = ["an", "ein", "einschalten", "anschalten", "anmachen", "aktivieren", "starten", "wieder"]
+        let off = ["aus", "ausschalten", "abschalten", "ausmachen", "deaktivieren", "stoppen", "beenden", "pausieren"]
+        let set = Set(words)
+        let g = !set.isDisjoint(with: gestureWords)
+        let v = !set.isDisjoint(with: voiceWords)
+        let all = set.contains("alles") || set.contains("beides") || (g && v)
+        guard g || v || all else { return nil }
+        let state: Bool
+        if !set.isDisjoint(with: off) { state = false } else if !set.isDisjoint(with: on) { state = true } else { return nil }
+        if all { return .allFeatures(state) }
+        return g ? .gestures(state) : .voice(state)
     }
 
     public static func parse(_ input: String) -> LocalCommand {
@@ -84,13 +110,7 @@ public enum CommandParser {
         if lower.contains("neues gespräch") || lower.contains("neue unterhaltung") || lower == "vergiss alles" || lower.contains("neuer chat") {
             return .newConversation
         }
-        if lower.contains("gestensteuerung") || lower.contains("gestenerkennung") || lower.contains("handsteuerung") {
-            let on = ["an", "ein", "einschalten", "anschalten", "aktivieren", "starten"]
-            let off = ["aus", "ausschalten", "abschalten", "deaktivieren", "stoppen", "beenden", "pausieren"]
-            let words = Set(lower.split(separator: " ").map(String.init))
-            if !words.isDisjoint(with: off) { return .gestures(false) }
-            if !words.isDisjoint(with: on) { return .gestures(true) }
-        }
+        if let toggle = parseToggle(lower) { return toggle }
 
         // "schreibe …" / "tippe …" → Text direkt eintippen (Originalschreibweise behalten)
         for prefix in ["schreibe ", "schreib ", "tippe ", "tipp "] where lower.hasPrefix(prefix) {

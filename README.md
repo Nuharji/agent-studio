@@ -62,9 +62,13 @@ Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 | „öffne Safari“, „starte Notizen“ | öffnet die App (auch mit deutschem Namen) |
 | „schreibe Hallo Welt“ | tippt den Text ins aktive Feld |
 | „drücke Enter“ (Escape, Tab, Leertaste …) | drückt die Taste |
-| „Gestensteuerung aus“ / „… an“ | schaltet die Gesten |
+| „Gesten aus“ / „Gesten an“ (auch „Gestensteuerung …“, „Kamera …“) | schaltet die Gestensteuerung |
+| „Spracherkennung aus“ / „… an“ (auch „Stimmerkennung …“, „Mikrofon aus“, „hör nicht mehr zu“) | schaltet das Weckwort „Hey Pavi“ |
+| „alles aus“ / „alles an“ | schaltet Gesten und Spracherkennung zusammen |
 | „neues Gespräch“ | startet ein neues Claude-Gespräch |
 | „stopp“ | bricht alles ab |
+
+Ist die Spracherkennung aus, hört Pavi nicht mehr auf „Hey Pavi“. Zurückholen kannst du Pavi mit der 🤙-Geste oder mit **⌃⌥ Leertaste**. Sag danach „Spracherkennung an“.
 
 Alles andere geht an **Claude Code**, zum Beispiel „Wie wird das Wetter morgen?“, „Mach die Musik leiser“, „Erinnere mich um 17 Uhr ans Training“ oder „Welche Dateien habe ich heute geändert?“. Pavi liest die Antwort vor. Das Gespräch bleibt erhalten, sodass Rückfragen funktionieren. Nach 15 Minuten Pause beginnt automatisch ein neues Gespräch.
 

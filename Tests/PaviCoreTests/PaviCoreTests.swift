@@ -225,6 +225,24 @@ func feed(_ e: GestureEngine, _ f: (Int) -> HandFrame?, from start: Int = 0, cou
     #expect(CommandParser.parse("Wie spät ist es?") == .ask("Wie spät ist es"))
 }
 
+@Test func featureToggles() {
+    #expect(CommandParser.parse("Gesten aus") == .gestures(false))
+    #expect(CommandParser.parse("schalte die Gesten wieder an") == .gestures(true))
+    #expect(CommandParser.parse("Kamera ausschalten") == .gestures(false))
+    #expect(CommandParser.parse("Spracherkennung aus") == .voice(false))
+    #expect(CommandParser.parse("Stimmerkennung ausschalten") == .voice(false))
+    #expect(CommandParser.parse("Sprachsteuerung einschalten") == .voice(true))
+    #expect(CommandParser.parse("Mikrofon aus") == .voice(false))
+    #expect(CommandParser.parse("Hör nicht mehr zu") == .voice(false))
+    #expect(CommandParser.parse("Alles aus") == .allFeatures(false))
+    #expect(CommandParser.parse("Gesten und Spracherkennung an") == .allFeatures(true))
+    // Längere Fragen und Sätze ohne an/aus gehen weiter an Claude.
+    #expect(CommandParser.parse("Erklär mir bitte wie ich bei FaceTime die Kamera ausschalten kann") ==
+            .ask("Erklär mir bitte wie ich bei FaceTime die Kamera ausschalten kann"))
+    #expect(CommandParser.parse("Stell die Sprache auf Englisch") == .ask("Stell die Sprache auf Englisch"))
+    #expect(CommandParser.parse("Mach die Musik aus") == .ask("Mach die Musik aus"))
+}
+
 @Test func parsesClaudeStream() {
     #expect(ClaudeStreamParser.parse(line: #"{"type":"system","subtype":"init","session_id":"abc"}"#) == [.sessionStarted(id: "abc")])
     #expect(ClaudeStreamParser.parse(line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"Ich öffne Safari."},{"type":"tool_use","name":"Bash"}]}}"#)

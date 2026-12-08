@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             DispatchQueue.main.async { self?.voice.activate() }
         }
         voice.onGestures = { [weak self] on in self?.settings.gesturesEnabled = on }
+        voice.onVoiceEnabled = { [weak self] on in self?.settings.voiceEnabled = on }
 
         // Einstellungen live übernehmen.
         settings.objectWillChange
