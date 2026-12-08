@@ -73,6 +73,15 @@ Danach öffnet Pavi die Website, die du unter *Einstellungen → Gesten → ✌�
 
 **Gesten kalibrieren:** Jede Hand ist anders. Unter ✋-Menü → *Gesten kalibrieren …* (oder *Einstellungen → Gesten → Kalibrieren …*, oder „Hey Pavi, kalibrieren“) misst Pavi deine Hand in vier Haltungen: offene Hand, Faust, Klick-Geste und Telefon-Geste. Pro Haltung hast du drei Sekunden Zeit, dann kurz still halten. Danach siehst du live, welche Geste Pavi mit den neuen Werten erkennt, und kannst sie übernehmen. Während der Kalibrierung steuert Pavi die Maus nicht. „Kalibrierung zurücksetzen“ stellt die Standardwerte wieder her.
 
+**Pavis Gesicht:** Oben im HUD sitzt Pavis Avatar, ein holografisches Gesicht. Es reagiert auf den Assistenten:
+- **bereit:** entspannter Blick, schiefes Lächeln, ab und zu ein Zwinkern
+- **zuhören:** wache Augen, Schallwellen am Ohr
+- **denken:** Blick nach oben, eine Scan-Linie läuft übers Gesicht
+- **sprechen:** der Mund bewegt sich
+- **aus:** Augen zu, gedimmt
+
+Statt des Gesichts kannst du den abstrakten Kern zeigen: *Einstellungen → Allgemein → Pavis Gesicht im HUD*. `Pavi --render-avatar bild.png` rendert alle Zustände groß als Bild.
+
 Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der erkannten Geste. Die Skelettfarbe zeigt den Modus: grün = Zeiger, gelb = Klick, cyan = Scrollen, orange = Pause, pink = Assistent.
 
 **Kamerabild minimieren:** Du hast vier Möglichkeiten:
@@ -241,6 +250,7 @@ Sources/Pavi/         macOS-App
   SpeechIO.swift        Spracherkennung + Sprachausgabe
   VoiceAssistant.swift  Ablauf des Assistenten, App-Suche
   ClaudeRunner.swift    claude -p im Hintergrund (stream-json, --resume)
+  Avatar.swift          Pavis animiertes Gesicht im HUD
   HUD.swift, SettingsView.swift, Permissions.swift, AppDelegate.swift
 ```
 

@@ -162,6 +162,12 @@ if let i = args.firstIndex(of: "--play"), i + 1 < args.count {
     RunLoop.main.run()
 }
 
+if let i = args.firstIndex(of: "--render-avatar"), i + 1 < args.count {
+    // Pavi --render-avatar bild.png → Avatar in allen Zuständen, groß (zur Kontrolle des Designs).
+    MainActor.assumeIsolated { renderAvatarPreview(to: args[i + 1]) }
+    exit(0)
+}
+
 if let i = args.firstIndex(of: "--render-hud"), i + 1 < args.count {
     // Pavi --render-hud bild.png → rendert drei HUD-Zustände mit Beispieldaten (zur Kontrolle des Designs).
     MainActor.assumeIsolated { renderHUDPreview(to: args[i + 1]) }

@@ -61,6 +61,7 @@ struct SettingsView: View {
                 Toggle("Gestensteuerung (⌃⌥G)", isOn: $settings.gesturesEnabled)
                 Toggle("Sprachassistent hört auf „Hey Pavi“ / „Hey Claude“", isOn: $settings.voiceEnabled)
                 Toggle("HUD anzeigen (⌃⌥ A)", isOn: $settings.hudVisible)
+                Toggle("Pavis Gesicht im HUD (statt des Kerns)", isOn: $settings.showAvatar)
                 Toggle("Kamerabild mit Hand-Skelett anzeigen", isOn: $settings.showPreview)
                 Toggle("Beim Anmelden automatisch starten", isOn: $settings.launchAtLogin)
             }

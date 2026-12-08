@@ -168,6 +168,7 @@ struct HUDSnapshot {
     var voiceEnabled: Bool
     var gesturesRunning: Bool
     var showCamera: Bool
+    var showAvatar: Bool = true
     var handVisible: Bool
     var pose: Pose?
     var dragging: Bool
@@ -233,6 +234,7 @@ struct HUDView: View {
             voiceEnabled: settings.voiceEnabled,
             gesturesRunning: settings.gesturesEnabled && gestures.running,
             showCamera: settings.showPreview,
+            showAvatar: settings.showAvatar,
             handVisible: gestures.status.handVisible,
             pose: gestures.status.pose,
             dragging: gestures.status.dragging,
@@ -325,7 +327,11 @@ struct HUDBody<Camera: View>: View {
                     indicator("STIMME", on: snap.voiceEnabled)
                 }
             }
-            CoreOrb(state: snap.voiceState).frame(width: 50, height: 50)
+            if snap.showAvatar {
+                PaviAvatar(state: snap.voiceState).frame(width: 64, height: 64)
+            } else {
+                CoreOrb(state: snap.voiceState).frame(width: 50, height: 50)
+            }
         }
         .padding(.vertical, 9)
         .padding(.leading, 14)
