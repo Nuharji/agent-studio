@@ -8,6 +8,16 @@ Pavi ist eine Menüleisten-App für macOS. Damit bedienst du den Mac mit **Handg
 
 Wie der Auftrag entstanden ist, steht in [PROMPT.md](PROMPT.md).
 
+![HUD: bereit, Klick-Geste beim Zuhören, Antwort](docs/hud-vorschau.png)
+
+Das HUD oben rechts ist türkis-grün und kantig gestaltet. Der Kern rechts oben zeigt, was Pavi gerade tut:
+- ruhiges Pulsieren: wartet auf „Hey Pavi“
+- Wellen: hört zu
+- schnell drehende Segmente: denkt nach
+- kräftiges Pulsieren: spricht
+
+**Ansprache:** Pavi spricht dich mit deinem Namen an, sowohl in Claudes Antworten als auch in seinen eigenen Sätzen. Standardmäßig nimmt Pavi deinen Vornamen aus dem macOS-Benutzerkonto. Ändern kannst du ihn unter *Einstellungen → Sprache → Ansprache*.
+
 ## Installieren
 
 ```bash
@@ -99,6 +109,12 @@ zeigt die gefundene Claude-CLI und die Stimmen. Die Berechtigungen sind nur auss
 ```
 
 testet die Kette Claude → Sprachausgabe ganz ohne Mikrofon.
+
+```bash
+~/Applications/Pavi.app/Contents/MacOS/Pavi --render-hud ~/Desktop/hud.png
+```
+
+rendert das HUD mit Beispieldaten als Bild.
 
 - **Zeiger bewegt sich nicht, obwohl die Hand erkannt wird:** Die Bedienungshilfen-Berechtigung fehlt. Nach einem Neubauen musst du sie neu erteilen (siehe oben).
 - **Weckwort wird nicht erkannt:** Unter *Systemeinstellungen → Tastatur → Diktat* muss Deutsch geladen sein. Alternativ trägst du eigene Weckwörter in den Einstellungen ein.

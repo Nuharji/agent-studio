@@ -199,7 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let s = Speaker()
                 s.rate = Float(self?.settings.speechRate ?? 0.52)
                 s.voiceIdentifier = self?.settings.voiceIdentifier ?? ""
-                s.say("Hallo, ich bin Pavi. So klinge ich.")
+                let name = self?.settings.trimmedName ?? ""
+                s.say(name.isEmpty ? "Hallo, ich bin Pavi. So klinge ich." : "Hallo \(name), ich bin Pavi. So klinge ich.")
                 self?.testSpeaker = s
             }
             let w = NSWindow(contentViewController: NSHostingController(rootView: view))

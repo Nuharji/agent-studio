@@ -117,6 +117,9 @@ struct SettingsView: View {
 
     private var voice: some View {
         Form {
+            Section("Ansprache") {
+                TextField("Dein Name (so spricht Pavi dich an)", text: $settings.userName)
+            }
             Section("Aktivierung") {
                 TextField("Zusätzliche Weckwörter (mit Komma getrennt)", text: $settings.extraWakeWords)
                 slider("Pause bis Kommando-Ende", value: $settings.silenceTimeout, in: 0.8...3.0, left: "kurz", right: "lang")

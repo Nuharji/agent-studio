@@ -28,6 +28,8 @@ final class AppSettings: ObservableObject {
     @Published var showDebug: Bool { didSet { d.set(showDebug, forKey: "showDebug") } }
 
     // Sprache
+    /// So spricht Pavi dich an.
+    @Published var userName: String { didSet { d.set(userName, forKey: "userName") } }
     @Published var voiceEnabled: Bool { didSet { d.set(voiceEnabled, forKey: "voiceEnabled") } }
     @Published var extraWakeWords: String { didSet { d.set(extraWakeWords, forKey: "extraWakeWords") } }
     @Published var silenceTimeout: Double { didSet { d.set(silenceTimeout, forKey: "silenceTimeout") } }
@@ -70,6 +72,7 @@ final class AppSettings: ObservableObject {
         showDebug = bool("showDebug", false)
 
         voiceEnabled = bool("voiceEnabled", true)
+        userName = str("userName", Self.systemFirstName())
         extraWakeWords = str("extraWakeWords", "")
         silenceTimeout = dbl("silenceTimeout", 1.4)
         speechRate = dbl("speechRate", 0.52)
@@ -94,6 +97,14 @@ final class AppSettings: ObservableObject {
         c.screenBounds = SystemInput.screenBounds()
         return c
     }
+
+    /// Vorname aus dem macOS-Benutzerkonto.
+    static func systemFirstName() -> String {
+        let full = NSFullUserName().trimmingCharacters(in: .whitespaces)
+        return full.split(separator: " ").first.map(String.init) ?? NSUserName()
+    }
+
+    var trimmedName: String { userName.trimmingCharacters(in: .whitespaces) }
 
     var wakeWords: [String] {
         extraWakeWords.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }

@@ -10,7 +10,16 @@ final class ClaudeRunner {
     /// Nach so langer Pause beginnt automatisch ein neues Gespräch.
     static let conversationTimeout: TimeInterval = 15 * 60
 
-    static let systemPrompt = """
+    static func systemPrompt(userName: String) -> String {
+        guard !userName.isEmpty else { return baseSystemPrompt }
+        return baseSystemPrompt + """
+
+        - Die Person, mit der du sprichst, heißt \(userName). Sprich sie in JEDER Antwort mit ihrem Namen „\(userName)“ an, \
+        natürlich eingebaut, z. B. „Klar, \(userName), …“ oder „Das ist erledigt, \(userName).“
+        """
+    }
+
+    static let baseSystemPrompt = """
     Du bist Pavi, ein Sprachassistent, der auf dem Mac des Nutzers läuft. Der Nutzer spricht mit dir; \
     seine Worte kommen aus einer Spracherkennung und können Erkennungsfehler enthalten. Deine Antwort wird laut vorgelesen.
     Regeln:
@@ -46,6 +55,7 @@ final class ClaudeRunner {
         var workDir: String
         var allowedTools: String
         var fullAccess: Bool
+        var userName: String = ""
     }
 
     /// - onEvent: jedes Ereignis (Main-Thread)
@@ -66,7 +76,7 @@ final class ClaudeRunner {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: options.executable)
         var args = ["-p", "--output-format", "stream-json", "--verbose",
-                    "--append-system-prompt", Self.systemPrompt]
+                    "--append-system-prompt", Self.systemPrompt(userName: options.userName)]
         if !options.model.isEmpty { args += ["--model", options.model] }
         if options.fullAccess {
             args += ["--dangerously-skip-permissions"]

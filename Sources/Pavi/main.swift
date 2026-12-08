@@ -30,7 +30,8 @@ if let i = args.firstIndex(of: "--ask"), i + 1 < args.count {
     let command = CommandParser.parse(question)
     print("Befehl: \(command)")
     let opts = ClaudeRunner.Options(executable: exe, model: s.claudeModel, workDir: s.claudeWorkDir,
-                                    allowedTools: s.claudeAllowedTools, fullAccess: s.claudeFullAccess)
+                                    allowedTools: s.claudeAllowedTools, fullAccess: s.claudeFullAccess,
+                                    userName: s.trimmedName)
     runner.ask(question, options: opts, onEvent: { e in
         print("→ \(e)")
         if !silent, case .result(let text, _, _) = e { speaker.say(SpeechText.clean(text)) }
@@ -40,6 +41,12 @@ if let i = args.firstIndex(of: "--ask"), i + 1 < args.count {
         if silent || !speaker.isSpeaking { exit(0) }
     })
     RunLoop.main.run()
+}
+
+if let i = args.firstIndex(of: "--render-hud"), i + 1 < args.count {
+    // Pavi --render-hud bild.png → rendert drei HUD-Zustände mit Beispieldaten (zur Kontrolle des Designs).
+    MainActor.assumeIsolated { renderHUDPreview(to: args[i + 1]) }
+    exit(0)
 }
 
 // Normale App: Menüleisten-App (kein Dock-Symbol, siehe LSUIElement in Info.plist).

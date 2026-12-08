@@ -227,23 +227,23 @@ final class VoiceAssistant: ObservableObject {
             stopEverything()
         case .newConversation:
             newConversation()
-            reply("Okay, wir fangen neu an.")
+            reply("Okay\(n), wir fangen neu an.")
         case .gestures(let on):
             onGestures?(on)
-            reply(on ? "Gestensteuerung ist an." : "Gestensteuerung ist aus.")
+            reply(on ? "Gestensteuerung ist an\(n)." : "Gestensteuerung ist aus\(n).")
         case .voice(let on):
             onVoiceEnabled?(on)
-            reply(on ? "Ich höre wieder auf Hey Pavi."
-                     : "Ich höre nicht mehr auf Hey Pavi. Hol mich mit der Telefon-Geste oder Control Option Leertaste zurück.")
+            reply(on ? "Ich höre wieder auf Hey Pavi\(n)."
+                     : "Alles klar\(n). Ich höre nicht mehr auf Hey Pavi. Hol mich mit der Telefon-Geste oder Control Option Leertaste zurück.")
         case .allFeatures(let on):
             onGestures?(on)
             onVoiceEnabled?(on)
-            reply(on ? "Gesten und Spracherkennung sind an."
-                     : "Gesten und Spracherkennung sind aus. Mit Control Option Leertaste kannst du mich zurückholen.")
+            reply(on ? "Gesten und Spracherkennung sind an\(n)."
+                     : "Gesten und Spracherkennung sind aus\(n). Mit Control Option Leertaste kannst du mich zurückholen.")
         case .openApp(let name):
             if let url = AppFinder.find(name) {
                 NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
-                reply("Ich öffne \(AppFinder.displayName(url)).")
+                reply("Ich öffne \(AppFinder.displayName(url))\(n).")
             } else {
                 askClaude(transcript)
             }
@@ -259,6 +259,9 @@ final class VoiceAssistant: ObservableObject {
     }
 
     /// Lokale, kurze Antwort.
+    /// ", Jamie" – zum Anhängen an Sätze (leer, wenn kein Name eingetragen ist).
+    private var n: String { settings.trimmedName.isEmpty ? "" : ", \(settings.trimmedName)" }
+
     private func reply(_ text: String) {
         response = text
         claudeDone = true
@@ -269,7 +272,7 @@ final class VoiceAssistant: ObservableObject {
     private func askClaude(_ text: String) {
         guard let exe = ClaudeRunner.locate(custom: settings.claudePath) else {
             errorMessage = ClaudeRunner.RunnerError.notFound.localizedDescription
-            reply("Ich finde Claude Code nicht. Bitte trag den Pfad in den Einstellungen ein.")
+            reply("Ich finde Claude Code nicht\(n). Bitte trag den Pfad in den Einstellungen ein.")
             return
         }
         state = .thinking
@@ -278,7 +281,8 @@ final class VoiceAssistant: ObservableObject {
         claudeDone = false
         spokeSomething = false
         let opts = ClaudeRunner.Options(executable: exe, model: settings.claudeModel, workDir: settings.claudeWorkDir,
-                                        allowedTools: settings.claudeAllowedTools, fullAccess: settings.claudeFullAccess)
+                                        allowedTools: settings.claudeAllowedTools, fullAccess: settings.claudeFullAccess,
+                                        userName: settings.trimmedName)
         claude.ask(text, options: opts, onEvent: { [weak self] event in
             guard let self else { return }
             switch event {
@@ -295,7 +299,7 @@ final class VoiceAssistant: ObservableObject {
                 if isError {
                     self.response = text
                     self.state = .speaking
-                    self.speaker.say("Da ist etwas schiefgelaufen.")
+                    self.speaker.say("Da ist etwas schiefgelaufen\(self.n).")
                 } else if !self.spokeSomething && !text.isEmpty {
                     let clean = SpeechText.clean(text)
                     self.response = clean
@@ -313,7 +317,7 @@ final class VoiceAssistant: ObservableObject {
                 self.errorMessage = error
                 self.response = error
                 self.state = .speaking
-                self.speaker.say("Claude Code hat nicht geantwortet.")
+                self.speaker.say("Tut mir leid\(self.n), Claude Code hat nicht geantwortet.")
             } else if !self.speaker.isSpeaking {
                 self.goIdle()
             }
