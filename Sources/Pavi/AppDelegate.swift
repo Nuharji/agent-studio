@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var hud: HUDPanel!
     private var settingsWindow: NSWindow?
     private var calibrationWindow: NSWindow?
+    private var historyWindow: NSWindow?
     private lazy var calibration = CalibrationModel(gestures: gestures, settings: settings)
     /// Zuletzt an macOS übergebener Autostart-Wunsch.
     private var appliedLoginItem: Bool?
@@ -24,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
         let hotspot = HUDHotspot()
         hotspot.onToggle = { [weak self] in self?.settings.showPreview.toggle() }
-        hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings, hotspot: hotspot), hotspot: hotspot)
+        hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings, timers: voice.timers, hotspot: hotspot), hotspot: hotspot)
         hud.orderFrontRegardless()
 
         gestures.input.onVoice = { [weak self] in
@@ -58,6 +59,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         // Kamerabild minimieren / aufklappen.
         HotKeys.shared.register(keyCode: kVK_ANSI_K, modifiers: controlKey | optionKey) { [weak self] in
             self?.settings.showPreview.toggle()
+        }
+        HotKeys.shared.register(keyCode: kVK_ANSI_H, modifiers: controlKey | optionKey) { [weak self] in
+            self?.showHistory()
         }
         // Mini-Menü während der Benutzung öffnen.
         HotKeys.shared.register(keyCode: kVK_ANSI_M, modifiers: controlKey | optionKey) { [weak self] in
@@ -150,6 +154,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(.separator())
         menu.addItem(item("Jetzt sprechen  (⌃⌥ Leertaste)", #selector(talk)))
         menu.addItem(item("Neues Gespräch", #selector(newConversation)))
+        menu.addItem(item("Verlauf …  (⌃⌥ H)", #selector(openHistory)))
+        menu.addItem(item("Gedächtnis & Routinen …", #selector(openSettings)))
+        for t in voice.timers.timers {
+            let left = t.isAlarm ? VoiceAssistant.clockText(t.end) : TimeFormat.clock(voice.timers.remaining(t))
+            let name = t.label ?? (t.isAlarm ? "Wecker" : "Timer")
+            let ti = item("⏱ \(name) – \(left)  (abbrechen)", #selector(cancelTimer(_:)))
+            ti.representedObject = t.id
+            menu.addItem(ti)
+        }
         menu.addItem(item("Stopp", #selector(stopVoice)))
         menu.addItem(.separator())
         let login = item("Beim Anmelden starten", #selector(toggleLoginItem))
@@ -216,6 +229,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func stopVoice() { voice.stopEverything() }
     @objc private func openSettings() { showSettings() }
     @objc private func openCalibration() { showCalibration() }
+    @objc private func openHistory() { showHistory() }
+    @objc private func cancelTimer(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { voice.timers.cancel(id) }
+    }
+
+    func showHistory() {
+        if historyWindow == nil {
+            let view = HistoryView(history: voice.history, search: TextDraft()) { [weak self] question in
+                self?.voice.run(question)
+            }
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            w.title = "Pavi – Verlauf"
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            w.setContentSize(NSSize(width: 600, height: 560))
+            w.isReleasedWhenClosed = false
+            w.center()
+            historyWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        historyWindow?.makeKeyAndOrderFront(nil)
+    }
 
     /// ✌️✌️-Geste: hinterlegte Website öffnen.
     func openWebsite() {
@@ -259,7 +293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private func showSettings() {
         if settingsWindow == nil {
             let view = SettingsView(settings: settings, permissions: permissions, locator: ClaudeLocator(),
-                                    assistant: voice, draft: KeywordDraft(),
+                                    assistant: voice, draft: TextDraft(), memory: voice.memory, memoryDraft: TextDraft(),
                                     calibrate: { [weak self] in self?.showCalibration() }) { [weak self] in
                 let s = Speaker()
                 s.rate = Float(self?.settings.speechRate ?? 0.52)

@@ -39,7 +39,12 @@ func renderHUDPreview(to path: String) {
     let fakeCamera = LinearGradient(colors: [Color(white: 0.16), Color(white: 0.07)], startPoint: .top, endPoint: .bottom)
     let name = AppSettings.shared.trimmedName
     let views = HStack(alignment: .top, spacing: 24) {
-        HUDBody(snap: snap(.waiting, pose: .pointer, pinch: false)) { fakeCamera }
+        HUDBody(snap: {
+            var s = snap(.waiting, pose: .pointer, pinch: false)
+            s.timers = [HUDTimer(id: UUID(), time: "9:42", label: "DIE WÄSCHE", isAlarm: false),
+                        HUDTimer(id: UUID(), time: "7 UHR 30", label: "WECKER", isAlarm: true)]
+            return s
+        }()) { fakeCamera }
         HUDBody(snap: snap(.listening, pose: .pinchIndex, pinch: true, transcript: "Wie wird das Wetter morgen")) { fakeCamera }
         HUDBody(snap: snap(.speaking, pose: nil, pinch: false, transcript: "Wie wird das Wetter morgen",
                            response: "Morgen wird es sonnig bei bis zu zwölf Grad, \(name).",

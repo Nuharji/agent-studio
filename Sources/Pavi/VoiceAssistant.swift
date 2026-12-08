@@ -40,6 +40,9 @@ final class VoiceAssistant: ObservableObject {
     private let speaker = Speaker()
     private let claude = ClaudeRunner()
     private var matcher = WakeWordMatcher()
+    let memory = MemoryStore()
+    let history = HistoryStore()
+    let timers = TimerCenter()
 
     /// wake: wartet auf „Hey Pavi“ · command: nimmt ein Kommando auf ·
     /// bargeIn: hört während Pavi denkt/spricht auf „Stopp“ oder „Hey Pavi …“ · busy: ignoriert alles
@@ -63,12 +66,33 @@ final class VoiceAssistant: ObservableObject {
     private var gotDeltas = false
     /// Zählt Claude-Anfragen hoch, damit Rückmeldungen abgebrochener Anfragen ignoriert werden.
     private var askGeneration = 0
+    /// Nach einer Antwort kurz ohne Weckwort weiter zuhören (Rückfrage).
+    private var followUpMode = false
+    /// Darf nach der laufenden Antwort eine Rückfrage kommen? (nicht nach „Spracherkennung aus“ o. ä.)
+    private var allowFollowUp = true
+    /// Frage, deren Antwort noch in den Verlauf muss.
+    private var pendingQuestion: String?
+    /// Timer-Meldungen, die warten, bis Pavi fertig gesprochen/zugehört hat.
+    private var pendingAnnouncements: [String] = []
+    /// Wie lange ohne Sprache gewartet wird, bevor das Zuhören endet.
+    private var noSpeechTimeout: TimeInterval { followUpMode ? settings.followUpSeconds : 7 }
 
     init(settings: AppSettings) {
         self.settings = settings
         listener.onText = { [weak self] in self?.heard($0) }
         listener.onEnded = { [weak self] error in self?.recognitionEnded(error) }
         speaker.onIdle = { [weak self] in self?.speakerIdle() }
+        timers.onFire = { [weak self] t in self?.timerFired(t) }
+    }
+
+    /// Text so behandeln, als wäre er gesprochen worden (z. B. „Nochmal fragen“ im Verlauf).
+    func run(_ text: String) {
+        guard state == .off || state == .waiting else { return }
+        transcript = text
+        pendingQuestion = text
+        allowFollowUp = true
+        mode = .busy
+        handleText(text)
     }
 
     // MARK: - Steuerung von außen
@@ -116,7 +140,33 @@ final class VoiceAssistant: ObservableObject {
     func stopEverything() {
         cancelClaude()
         speaker.stop()
+        commitHistory(interrupted: true)
         goIdle()
+        speakPendingAnnouncements()
+    }
+
+    /// Frage + Antwort in den Verlauf schreiben.
+    private func commitHistory(interrupted: Bool = false) {
+        guard let q = pendingQuestion else { return }
+        pendingQuestion = nil
+        var answer = response.trimmingCharacters(in: .whitespacesAndNewlines)
+        if interrupted { answer += answer.isEmpty ? "(abgebrochen)" : " … (abgebrochen)" }
+        history.add(question: q, answer: answer)
+    }
+
+    /// Antwort ist fertig gesprochen: Verlauf, wartende Timer-Meldungen, dann Rückfrage oder wieder warten.
+    private func answerDone() {
+        commitHistory()
+        if !pendingAnnouncements.isEmpty {
+            speakPendingAnnouncements()
+            return
+        }
+        if settings.followUp && allowFollowUp && authorized {
+            allowFollowUp = false
+            startCommand(direct: true, followUp: true)
+        } else {
+            goIdle()
+        }
     }
 
     private func cancelClaude() {
@@ -145,6 +195,7 @@ final class VoiceAssistant: ObservableObject {
         guard wakeEnabled && authorized else {
             listener.stop()
             state = .off
+            announceLater()
             return
         }
         do {
@@ -152,6 +203,7 @@ final class VoiceAssistant: ObservableObject {
             heardSoFar.reset()
             state = .waiting
             errorMessage = nil
+            announceLater()
             // Lange Erkennungen regelmäßig neu starten (Zeitlimits, wachsendes Transkript).
             wakeRestart = Timer.scheduledTimer(withTimeInterval: 50, repeats: false) { [weak self] _ in
                 guard let self, case .wake = self.mode, self.state == .waiting else { return }
@@ -166,12 +218,22 @@ final class VoiceAssistant: ObservableObject {
         }
     }
 
-    private func startCommand(direct: Bool) {
+    /// Wartende Timer-Meldung sprechen, sobald Pavi wieder frei ist.
+    private func announceLater() {
+        guard !pendingAnnouncements.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self, self.state == .off || self.state == .waiting else { return }
+            self.speakPendingAnnouncements()
+        }
+    }
+
+    private func startCommand(direct: Bool, followUp: Bool = false) {
         wakeRestart?.invalidate(); wakeRestart = nil
+        followUpMode = followUp
         mode = .command(direct: direct)
         commandText = ""
         transcript = ""
-        activity = ""
+        activity = followUp ? "Noch etwas? Sprich einfach weiter …" : ""
         listenStart = Date()
         lastChange = Date()
         if direct || !listener.isRunning {
@@ -186,7 +248,12 @@ final class VoiceAssistant: ObservableObject {
                 return
             }
         }
-        NSSound(named: "Tink")?.play()
+        if followUp {
+            // Leiser Hinweis: Pavi hört noch kurz zu.
+            if let s = NSSound(named: "Tink")?.copy() as? NSSound { s.volume = 0.25; s.play() }
+        } else {
+            NSSound(named: "Tink")?.play()
+        }
         state = .listening
         tick?.invalidate()
         tick = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in self?.checkSilence() }
@@ -205,11 +272,13 @@ final class VoiceAssistant: ObservableObject {
                 lastChange = Date()
             }
         case .command(let direct):
-            let cmd = direct ? text : (matcher.command(in: text) ?? commandText)
+            // Auch direkt (Geste, Rückfrage) darf jemand „Hey Pavi, …“ sagen – das Weckwort gehört nicht zum Befehl.
+            let cmd = direct ? (matcher.command(in: text) ?? text) : (matcher.command(in: text) ?? commandText)
             if cmd != commandText {
                 commandText = cmd
                 transcript = cmd
                 lastChange = Date()
+                if followUpMode && !cmd.isEmpty { activity = "" }
             }
         case .bargeIn:
             heardWhileWaiting = String(text.suffix(80))
@@ -220,6 +289,7 @@ final class VoiceAssistant: ObservableObject {
             case .command(let cmd)?:
                 speaker.stop()
                 cancelClaude()
+                commitHistory(interrupted: true)
                 startCommand(direct: false)
                 commandText = cmd
                 transcript = cmd
@@ -254,7 +324,7 @@ final class VoiceAssistant: ObservableObject {
         let hasText = !commandText.trimmingCharacters(in: .whitespaces).isEmpty
         if hasText && now.timeIntervalSince(lastChange) > settings.silenceTimeout {
             finishCommand()
-        } else if !hasText && now.timeIntervalSince(listenStart) > 7 {
+        } else if !hasText && now.timeIntervalSince(listenStart) > noSpeechTimeout {
             transcript = ""
             goIdle()
         } else if now.timeIntervalSince(listenStart) > 45 {
@@ -284,7 +354,7 @@ final class VoiceAssistant: ObservableObject {
             let hasText = !commandText.trimmingCharacters(in: .whitespaces).isEmpty
             if hasText {
                 finishCommand()
-            } else if Date().timeIntervalSince(listenStart) < 7 {
+            } else if Date().timeIntervalSince(listenStart) < noSpeechTimeout {
                 // Erkennung hat in der Pause nach „Hey Pavi“ aufgehört → weiter zuhören, Bisheriges behalten.
                 heardSoFar.commitSegment()
                 do { try listener.start() } catch { goIdle() }
@@ -300,9 +370,29 @@ final class VoiceAssistant: ObservableObject {
         if !settings.bargeIn { listener.stop() }
         let text = commandText.trimmingCharacters(in: .whitespacesAndNewlines)
         mode = .busy
+        let wasFollowUp = followUpMode
+        followUpMode = false
         guard !text.isEmpty else { goIdle(); return }
+        // „Danke“, „Nein, das war’s“ nach einer Antwort → einfach fertig.
+        if wasFollowUp && FollowUp.isDismissal(text) {
+            transcript = ""
+            activity = ""
+            goIdle()
+            return
+        }
         transcript = text
+        pendingQuestion = text
+        allowFollowUp = true
         NSSound(named: "Pop")?.play()
+        handleText(text)
+    }
+
+    private func handleText(_ text: String) {
+        if let routine = RoutineMatcher.match(text, routines: settings.routines) {
+            activity = "Routine „\(routine.name)“ …"
+            askClaude("Führe jetzt meine Routine „\(routine.name)“ aus:\n\(routine.instructions)")
+            return
+        }
         handle(CommandParser.parse(text))
     }
 
@@ -320,6 +410,7 @@ final class VoiceAssistant: ObservableObject {
             reply(on ? "Gestensteuerung ist an\(n)." : "Gestensteuerung ist aus\(n).")
         case .voice(let on):
             onVoiceEnabled?(on)
+            allowFollowUp = on
             let wake = settings.wakeExample
             reply(on ? "Ich höre wieder auf \(wake)\(n)."
                      : "Alles klar\(n). Ich höre nicht mehr auf \(wake). Hol mich mit der Telefon-Geste oder Control Option Leertaste zurück.")
@@ -329,6 +420,7 @@ final class VoiceAssistant: ObservableObject {
         case .allFeatures(let on):
             onGestures?(on)
             onVoiceEnabled?(on)
+            allowFollowUp = on
             reply(on ? "Gesten und Spracherkennung sind an\(n)."
                      : "Gesten und Spracherkennung sind aus\(n). Mit Control Option Leertaste kannst du mich zurückholen.")
         case .openApp(let name):
@@ -339,14 +431,58 @@ final class VoiceAssistant: ObservableObject {
                 askClaude(transcript)
             }
         case .type(let text):
+            response = "(getippt)"
+            commitHistory()
             goIdle()
             DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { SystemInput.type(text) }
         case .key(let name):
+            response = "(Taste gedrückt)"
+            commitHistory()
             goIdle()
             if let code = KeyNames.code(for: name) { SystemInput.keyTap(code) }
         case .calibrate:
+            response = "(Kalibrierung geöffnet)"
+            commitHistory()
             goIdle()
             onCalibrate?()
+        case .remember(let fact):
+            memory.add(fact)
+            reply("Okay\(n), hab ich mir gemerkt.")
+        case .forget(let what):
+            let removed = what.map { memory.remove(matching: $0) } ?? memory.removeLast()
+            if removed != nil {
+                reply("Okay\(n), das habe ich vergessen.")
+            } else {
+                reply(memory.facts.isEmpty ? "Ich habe mir noch nichts gemerkt\(n)." : "Dazu habe ich mir nichts gemerkt\(n).")
+            }
+        case .forgetAll:
+            let count = memory.facts.count
+            memory.removeAll()
+            reply(count == 0 ? "Ich hatte mir noch nichts gemerkt\(n)."
+                             : "Erledigt\(n). Ich habe alles vergessen, was ich mir über dich gemerkt hatte.")
+        case .timer(let seconds, let label):
+            timers.add(PaviTimer(label: label, end: Date().addingTimeInterval(TimeInterval(seconds)), duration: seconds, isAlarm: false))
+            if let label {
+                reply("Okay\(n), ich erinnere dich in \(TimeFormat.spoken(seconds)) an: \(label).")
+            } else {
+                reply("Timer läuft: \(TimeFormat.spoken(seconds))\(n).")
+            }
+        case .alarm(let time, let label):
+            let date = time.nextDate(after: Date())
+            timers.add(PaviTimer(label: label, end: date, duration: 0, isAlarm: true))
+            let when = (Calendar.current.isDateInToday(date) ? "heute um " : "morgen um ") + Self.clockText(date)
+            reply(label.map { "Okay\(n), ich erinnere dich \(when) an: \($0)." } ?? "Wecker ist gestellt, \(when)\(n).")
+        case .timerCancel:
+            let count = timers.cancelAll()
+            reply(count == 0 ? "Es läuft gerade kein Timer\(n)." : (count == 1 ? "Timer gestoppt\(n)." : "Alle \(count) Timer gestoppt\(n)."))
+        case .timerStatus:
+            if let next = timers.timers.first {
+                let rest = TimeFormat.spoken(timers.remaining(next))
+                let what = next.label.map { " bis zur Erinnerung an \($0)" } ?? (next.isAlarm ? " bis zum Wecker" : "")
+                reply("Noch \(rest)\(what)\(n).")
+            } else {
+                reply("Es läuft gerade kein Timer\(n).")
+            }
         case .ask(let text):
             if ScreenIntent.refersToScreen(text) {
                 askAboutScreen(text)
@@ -359,6 +495,52 @@ final class VoiceAssistant: ObservableObject {
     /// Lokale, kurze Antwort.
     /// ", Jamie" – zum Anhängen an Sätze (leer, wenn kein Name eingetragen ist).
     private var n: String { settings.trimmedName.isEmpty ? "" : ", \(settings.trimmedName)" }
+
+    /// „7 Uhr 30“ / „17 Uhr“
+    static func clockText(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let h = c.hour ?? 0, m = c.minute ?? 0
+        return m == 0 ? "\(h) Uhr" : "\(h) Uhr \(m)"
+    }
+
+    // MARK: - Timer melden
+
+    private func timerFired(_ t: PaviTimer) {
+        let who = settings.trimmedName.isEmpty ? "" : "\(settings.trimmedName), "
+        let text: String
+        if let label = t.label {
+            text = "\(who)Erinnerung: \(label)."
+        } else if t.isAlarm {
+            text = "\(who)es ist \(Self.clockText(t.end)). Dein Wecker."
+        } else {
+            text = "\(who)dein Timer über \(TimeFormat.spoken(t.duration)) ist abgelaufen."
+        }
+        // Mehrmals klingeln, damit man es auch aus dem Nebenraum hört.
+        for i in 0..<(t.isAlarm ? 5 : 3) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.9) { NSSound(named: "Glass")?.play() }
+        }
+        pendingAnnouncements.append(text)
+        // Läuft gerade eine Antwort oder hört Pavi zu, kommt die Meldung danach.
+        if state == .off || state == .waiting {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
+                guard let self, self.state == .off || self.state == .waiting else { return }
+                self.speakPendingAnnouncements()
+            }
+        }
+    }
+
+    private func speakPendingAnnouncements() {
+        guard !pendingAnnouncements.isEmpty else { return }
+        let text = pendingAnnouncements.joined(separator: " ")
+        pendingAnnouncements = []
+        response = text
+        spokenText = ""
+        claudeDone = true
+        allowFollowUp = false
+        mode = .busy
+        speak(text)
+        startBargeIn()
+    }
 
     private func reply(_ text: String) {
         response = text
@@ -419,7 +601,7 @@ final class VoiceAssistant: ObservableObject {
         }
         var opts = ClaudeRunner.Options(executable: exe, model: settings.claudeModel, workDir: settings.claudeWorkDir,
                                         allowedTools: tools, fullAccess: settings.claudeFullAccess,
-                                        userName: settings.trimmedName)
+                                        userName: settings.trimmedName, memories: memory.texts)
         if let extraDir { opts.extraDirs = [extraDir] }
         claude.ask(text, options: opts, onEvent: { [weak self] event in
             guard let self, gen == self.askGeneration else { return }
@@ -464,7 +646,7 @@ final class VoiceAssistant: ObservableObject {
                 self.response = error
                 self.speak("Tut mir leid\(self.n), Claude Code hat nicht geantwortet.")
             } else if !self.speaker.isSpeaking {
-                self.goIdle()
+                self.answerDone()
             }
         })
     }
@@ -472,7 +654,7 @@ final class VoiceAssistant: ObservableObject {
     private func speakerIdle() {
         guard state == .speaking else { return }
         if claudeDone {
-            goIdle()
+            answerDone()
         } else {
             state = .thinking
         }

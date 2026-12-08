@@ -80,6 +80,13 @@ final class AppSettings: ObservableObject {
     @Published var silenceTimeout: Double { didSet { d.set(silenceTimeout, forKey: "silenceTimeout") } }
     @Published var speechRate: Double { didSet { d.set(speechRate, forKey: "speechRate") } }
     @Published var voiceIdentifier: String { didSet { d.set(voiceIdentifier, forKey: "voiceIdentifier") } }
+    /// Nach einer Antwort kurz ohne Weckwort weiter zuhören.
+    @Published var followUp: Bool { didSet { d.set(followUp, forKey: "followUp") } }
+    @Published var followUpSeconds: Double { didSet { d.set(followUpSeconds, forKey: "followUpSeconds") } }
+    /// „Guten Morgen“, „Feierabend“ … → Anweisungen an Claude.
+    @Published var routines: [Routine] {
+        didSet { d.set(try? JSONEncoder().encode(routines), forKey: "routines") }
+    }
     /// Während Pavi spricht/denkt auf „Stopp“ und „Hey Pavi …“ hören.
     @Published var bargeIn: Bool { didSet { d.set(bargeIn, forKey: "bargeIn") } }
 
@@ -136,6 +143,9 @@ final class AppSettings: ObservableObject {
         speechRate = dbl("speechRate", 0.5)
         voiceIdentifier = str("voiceIdentifier", "")
         bargeIn = bool("bargeIn", true)
+        followUp = bool("followUp", true)
+        followUpSeconds = dbl("followUpSeconds", 5)
+        routines = d.data(forKey: "routines").flatMap { try? JSONDecoder().decode([Routine].self, from: $0) } ?? Routine.defaults
 
         claudePath = str("claudePath", "")
         claudeModel = str("claudeModel", "sonnet")

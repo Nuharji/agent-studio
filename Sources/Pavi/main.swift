@@ -31,7 +31,7 @@ if let i = args.firstIndex(of: "--ask"), i + 1 < args.count {
     print("Befehl: \(command)")
     let opts = ClaudeRunner.Options(executable: exe, model: s.claudeModel, workDir: s.claudeWorkDir,
                                     allowedTools: s.claudeAllowedTools, fullAccess: s.claudeFullAccess,
-                                    userName: s.trimmedName)
+                                    userName: s.trimmedName, memories: MemoryStore().texts)
     // Wie im Assistenten: Sätze vorlesen, sobald sie fertig geschrieben sind.
     var streamer = SentenceStreamer()
     let start = Date()

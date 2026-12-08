@@ -95,6 +95,13 @@ public enum LocalCommand: Equatable, Sendable {
     case allFeatures(Bool)   // beides
     case preview(Bool)       // Kamerabild im HUD zeigen / minimieren
     case calibrate           // Gesten-Kalibrierung öffnen
+    case remember(String)    // „merk dir, dass …“
+    case forget(String?)     // „vergiss das“ (nil = zuletzt gemerkt) / „vergiss, dass …“
+    case forgetAll           // „vergiss alles über mich“
+    case timer(seconds: Int, label: String?)
+    case alarm(TimeOfDay, label: String?)
+    case timerCancel
+    case timerStatus
     case openApp(String)
     case type(String)
     case key(String)
@@ -160,6 +167,8 @@ public enum CommandParser {
             return .newConversation
         }
         if lower.contains("kalibrier") && lower.split(separator: " ").count <= 5 { return .calibrate }
+        if let memory = MemoryParser.parse(lower, original: original) { return memory }
+        if let timer = TimerParser.parse(lower, original: original) { return timer }
         if let preview = parsePreview(lower) { return preview }
         if let toggle = parseToggle(lower) { return toggle }
 

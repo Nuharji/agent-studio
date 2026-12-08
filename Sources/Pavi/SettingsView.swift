@@ -3,8 +3,8 @@ import AVFoundation
 import PaviCore
 import SwiftUI
 
-/// Eingabefeld für ein neues Schlüsselwort (ersetzt @State).
-final class KeywordDraft: ObservableObject {
+/// Text eines Eingabefelds (ersetzt @State).
+final class TextDraft: ObservableObject {
     @Published var text = ""
 }
 
@@ -19,7 +19,9 @@ struct SettingsView: View {
     @ObservedObject var permissions: Permissions
     @ObservedObject var locator: ClaudeLocator
     @ObservedObject var assistant: VoiceAssistant
-    @ObservedObject var draft: KeywordDraft
+    @ObservedObject var draft: TextDraft
+    @ObservedObject var memory: MemoryStore
+    @ObservedObject var memoryDraft: TextDraft
     var calibrate: () -> Void = {}
     var testVoice: () -> Void
 
@@ -28,10 +30,12 @@ struct SettingsView: View {
             general.tabItem { Label("Allgemein", systemImage: "gearshape") }
             gestures.tabItem { Label("Gesten", systemImage: "hand.raised") }
             voice.tabItem { Label("Sprache", systemImage: "waveform") }
+            routines.tabItem { Label("Routinen", systemImage: "sunrise") }
+            memoryTab.tabItem { Label("Gedächtnis", systemImage: "brain") }
             claude.tabItem { Label("Claude Code", systemImage: "sparkles") }
         }
         .padding(16)
-        .frame(width: 560, height: 520)
+        .frame(width: 620, height: 560)
         .onAppear {
             permissions.refresh()
             locator.refresh(custom: settings.claudePath)
@@ -198,6 +202,13 @@ struct SettingsView: View {
                 slider("Pause bis Kommando-Ende", value: $settings.silenceTimeout, in: 0.8...3.0, left: "kurz", right: "lang")
                 Text("Außer mit Schlüsselwörtern auch mit der 🤙-Geste oder ⌃⌥ Leertaste.")
                     .font(.caption).foregroundStyle(.secondary)
+                Toggle("Rückfragen ohne Weckwort: nach einer Antwort kurz weiter zuhören", isOn: $settings.followUp)
+                if settings.followUp {
+                    slider("So lange zuhören (\(Int(settings.followUpSeconds)) s)", value: $settings.followUpSeconds, in: 3...12,
+                           left: "kurz", right: "lang")
+                    Text("Sag „Danke“ oder „Nein, das war’s“, wenn du nichts mehr brauchst.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Toggle("Unterbrechen: während Pavi spricht auf „Stopp“ und „Hey Pavi …“ hören", isOn: $settings.bargeIn)
                 Text("Am besten mit Kopfhörern – über Lautsprecher hört das Mikrofon Pavi selbst mit (das eigene Echo wird herausgefiltert).")
                     .font(.caption).foregroundStyle(.secondary)
@@ -261,6 +272,95 @@ struct SettingsView: View {
         case .enhanced: "Erweitert"
         default: "Standard"
         }
+    }
+
+    // MARK: Routinen
+
+    private var routines: some View {
+        Form {
+            Section {
+                Text("Sag einen Auslöser (z. B. „Guten Morgen“), und Pavi gibt die Anweisungen an Claude weiter. Claude kann dabei Apps öffnen, Kalender und Erinnerungen lesen, Musik starten usw. – je nachdem, was unter *Claude Code* erlaubt ist.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach($settings.routines) { $routine in
+                Section {
+                    HStack {
+                        Toggle("", isOn: $routine.enabled).labelsHidden()
+                        TextField("Name", text: $routine.name).font(.headline)
+                        Button(role: .destructive) {
+                            settings.routines.removeAll { $0.id == routine.id }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Routine löschen")
+                    }
+                    TextField("Auslöser (mit Komma getrennt)", text: $routine.triggers)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Anweisungen an Claude").font(.caption).foregroundStyle(.secondary)
+                        TextEditor(text: $routine.instructions)
+                            .font(.body)
+                            .frame(minHeight: 56)
+                    }
+                }
+            }
+            Section {
+                HStack {
+                    Button("Neue Routine") {
+                        settings.routines.append(Routine(name: "Neue Routine", triggers: "", instructions: ""))
+                    }
+                    Spacer()
+                    Button("Beispiele wiederherstellen") {
+                        let names = Set(settings.routines.map(\.name))
+                        settings.routines += Routine.defaults.filter { !names.contains($0.name) }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: Gedächtnis
+
+    private var memoryTab: some View {
+        Form {
+            Section("Was Pavi sich über dich gemerkt hat") {
+                if memory.facts.isEmpty {
+                    Text("Noch nichts. Sag z. B. „Hey Pavi, merk dir, dass ich in Dresden wohne.“")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(memory.facts) { fact in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(fact.text)
+                        Spacer()
+                        Text(fact.date, style: .date).font(.caption).foregroundStyle(.secondary)
+                        Button {
+                            memory.remove(fact.id)
+                        } label: {
+                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Vergessen")
+                    }
+                }
+                HStack {
+                    TextField("Selbst eintragen, z. B. „Ich trinke keinen Kaffee“", text: $memoryDraft.text)
+                        .onSubmit(addMemory)
+                    Button("Merken", action: addMemory)
+                        .disabled(memoryDraft.text.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            Section("So funktioniert’s") {
+                Text("„Merk dir, dass …“ speichert etwas. „Vergiss das“ löscht das zuletzt Gemerkte, „Vergiss, dass …“ eine bestimmte Notiz, „Vergiss alles über mich“ alles. Claude bekommt die Notizen bei jeder Frage mit – frag z. B. „Was weißt du über mich?“. Gespeichert wird nur auf diesem Mac.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func addMemory() {
+        memory.add(memoryDraft.text)
+        memoryDraft.text = ""
     }
 
     // MARK: Claude

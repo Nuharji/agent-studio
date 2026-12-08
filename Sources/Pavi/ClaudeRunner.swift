@@ -10,9 +10,17 @@ final class ClaudeRunner {
     /// Nach so langer Pause beginnt automatisch ein neues Gespräch.
     static let conversationTimeout: TimeInterval = 15 * 60
 
-    static func systemPrompt(userName: String) -> String {
-        guard !userName.isEmpty else { return baseSystemPrompt }
-        return baseSystemPrompt + """
+    static func systemPrompt(userName: String, memories: [String] = []) -> String {
+        var prompt = baseSystemPrompt
+        if !memories.isEmpty {
+            let who = userName.isEmpty ? "Der Nutzer" : userName
+            prompt += "\n- \(who) hat dich gebeten, dir Folgendes zu merken (in eigenen Worten, „ich“ = \(who)). "
+                + "Nutze es, wenn es zur Frage passt, und zähl es nicht ungefragt auf:\n"
+                + memories.map { "  • \($0)" }.joined(separator: "\n")
+            prompt += "\n- Neues merkst du dir nicht selbst – \(who) kann „merk dir, dass …“ sagen, dann speichert Pavi es."
+        }
+        guard !userName.isEmpty else { return prompt }
+        return prompt + """
 
         - Die Person, mit der du sprichst, heißt \(userName). Sprich sie in JEDER Antwort mit ihrem Namen „\(userName)“ an, \
         natürlich eingebaut, z. B. „Klar, \(userName), …“ oder „Das ist erledigt, \(userName).“
@@ -56,6 +64,7 @@ final class ClaudeRunner {
         var allowedTools: String
         var fullAccess: Bool
         var userName: String = ""
+        var memories: [String] = []
         /// Zusätzliche Ordner, auf die Claude zugreifen darf (z. B. für Bildschirmfotos).
         var extraDirs: [String] = []
     }
@@ -79,7 +88,7 @@ final class ClaudeRunner {
         p.executableURL = URL(fileURLWithPath: options.executable)
         // --include-partial-messages: Text kommt Stück für Stück → Pavi kann schon vorlesen, während Claude schreibt.
         var args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-                    "--append-system-prompt", Self.systemPrompt(userName: options.userName)]
+                    "--append-system-prompt", Self.systemPrompt(userName: options.userName, memories: options.memories)]
         for dir in options.extraDirs { args += ["--add-dir", dir] }
         if !options.model.isEmpty { args += ["--model", options.model] }
         if options.fullAccess {

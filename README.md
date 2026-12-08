@@ -91,12 +91,14 @@ Die Gesten laufen dabei weiter, und es bleibt eine kleine Leiste mit der erkannt
 
 - **Aktivieren:** „**Hey Pavi**“ oder „**Hey Claude**“ sagen (auch „Hallo …“ oder „Okay …“), die 🤙-Geste machen oder **⌃⌥ Leertaste** drücken.
 - Sprich danach deinen Befehl. Nach einer kurzen Pause schickt Pavi ihn ab.
+- **Rückfragen ohne Weckwort:** Nach einer Antwort hört Pavi noch etwa 5 Sekunden weiter zu, mit einem leisen „Tink“. So geht „Wie wird das Wetter?“ – „Und morgen?“ ohne erneutes „Hey Pavi“. Mit „Danke“ oder „Nein, das war’s“ ist Schluss. Dauer und Schalter findest du unter *Einstellungen → Sprache*.
 - **Eigene Schlüsselwörter:** Unter *Einstellungen → Sprache → Schlüsselwörter* fügst du eigene Wörter hinzu, z. B. „Jarvis“. Sie funktionieren wie „Pavi“: allein („Jarvis, wie spät ist es?“) oder mit Begrüßung („Hey Jarvis …“, „Hallo …“, „Okay …“). Gezählt werden nur ganze Wörter. „Pavi“ und „Hey Claude“ kannst du einzeln abschalten. Für Alltagswörter wie „Computer“ schaltest du *nur mit „Hey“ davor* ein, damit Pavi nicht ständig anspringt. Darunter zeigt ein Live-Test, was die Erkennung gerade hört und ob dein Wort erkannt wurde. Ungewöhnliche Namen schreibt die Spracherkennung manchmal anders. Trag dann die Schreibweise, die im Test erscheint, als weiteres Schlüsselwort ein.
 - **Unterbrechen:** Während Pavi nachdenkt oder spricht, kannst du „**Stopp**“ sagen (auch „hör auf“, „sei still“, „danke, das reicht“). Pavi verstummt dann und bricht ab. Mit „**Hey Pavi**, …“ gibst du direkt einen neuen Befehl. Was Pavi selbst gerade sagt, filtert er heraus, damit er sich nicht selbst unterbricht. Am zuverlässigsten klappt das mit Kopfhörern. Abschalten kannst du es unter *Einstellungen → Sprache*.
 - **⌃⌥ Leertaste** während Pavi spricht: Pavi verstummt und hört dir wieder zu.
 - **⌃⌥ G**: Gestensteuerung an/aus.
 - **⌃⌥ M**: Mini-Menü öffnen, z. B. um einzelne Gesten abzuschalten.
 - **⌃⌥ K**: Kamerabild minimieren bzw. aufklappen.
+- **⌃⌥ H**: Verlauf öffnen.
 
 Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 
@@ -110,6 +112,14 @@ Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 | „alles aus“ / „alles an“ | schaltet Gesten und Spracherkennung zusammen |
 | „neues Gespräch“ | startet ein neues Claude-Gespräch |
 | „kalibrieren“ / „Gesten kalibrieren“ | öffnet die Gesten-Kalibrierung |
+| „Timer 10 Minuten“, „Timer für eine halbe Stunde“ | startet einen Timer; der Countdown steht im HUD |
+| „Erinnere mich in 20 Minuten an die Wäsche“ | Timer mit Erinnerungstext |
+| „Weck mich um 7 Uhr 30“, „Wecker um halb acht“ | Wecker (Pavi klingelt und sagt die Uhrzeit) |
+| „Erinnere mich um 17 Uhr an das Training“ | Erinnerung zu einer Uhrzeit (heute oder morgen) |
+| „Wie lange noch?“ / „Timer stoppen“ | Restzeit ansagen / alle Timer abbrechen |
+| „Merk dir, dass ich in Dresden wohne“ | speichert die Notiz im Gedächtnis |
+| „Vergiss das“ / „Vergiss, dass …“ / „Vergiss alles über mich“ | löscht die letzte, eine bestimmte oder alle Notizen |
+| „Guten Morgen“, „Feierabend“ (eigene Auslöser) | startet die passende Routine |
 | „stopp“ | bricht alles ab |
 
 Ist die Spracherkennung aus, hört Pavi nicht mehr auf „Hey Pavi“. Zurückholen kannst du Pavi mit der 🤙-Geste oder mit **⌃⌥ Leertaste**. Sag danach „Spracherkennung an“.
@@ -117,6 +127,26 @@ Ist die Spracherkennung aus, hört Pavi nicht mehr auf „Hey Pavi“. Zurückho
 Alles andere geht an **Claude Code**, zum Beispiel „Wie wird das Wetter morgen?“, „Mach die Musik leiser“, „Erinnere mich um 17 Uhr ans Training“ oder „Welche Dateien habe ich heute geändert?“. Pavi liest die Antwort **schon vor, während Claude sie noch schreibt**: Jeder fertige Satz wird sofort gesprochen. Das Gespräch bleibt erhalten, sodass Rückfragen funktionieren. Nach 15 Minuten Pause beginnt automatisch ein neues Gespräch.
 
 **Fragen zum Bildschirm:** „Hey Pavi, was steht hier?“, „Lies mir das vor“, „Was bedeutet diese Fehlermeldung?“ oder „Fass diese Seite zusammen“. Pavi macht dann ein Bildschirmfoto von dem Bildschirm, auf dem der Mauszeiger ist. Pavis eigenes HUD ist darauf nicht zu sehen. Claude Code bekommt das Foto mit der Frage. Gespeichert wird nur das jeweils letzte Foto, unter `~/Library/Caches/Pavi/screens/`. Dafür ist die Berechtigung *Bildschirmaufnahme* nötig.
+
+### Gedächtnis
+
+Mit „Hey Pavi, merk dir, dass …“ speicherst du Dinge über dich, zum Beispiel Wohnort, Vorlieben oder Namen. Pavi gibt sie Claude bei jeder Frage mit. Fragen wie „Was ist mein Lieblingsessen?“ oder „Was weißt du über mich?“ funktionieren deshalb. Alle Notizen kannst du unter *Einstellungen → Gedächtnis* ansehen, ergänzen und löschen. Sie liegen nur auf diesem Mac, in `~/Library/Application Support/Pavi/gedaechtnis.json`.
+
+### Routinen
+
+Unter *Einstellungen → Routinen* legst du Abläufe an. Jede Routine hat einen Namen, Auslöser und Anweisungen an Claude. Zwei Beispiele sind schon dabei:
+- **Guten Morgen:** Wetter, heutige Termine und fällige Erinnerungen.
+- **Feierabend:** Termine morgen, offene Erinnerungen und ein schöner Feierabend.
+
+Gestartet wird eine Routine mit „Hey Pavi, guten Morgen“ oder „Hey Pavi, starte die Routine Feierabend“. Claude erledigt die Anweisungen mit den Werkzeugen, die unter *Claude Code* erlaubt sind. Beim ersten Zugriff auf Kalender oder Erinnerungen fragt macOS einmal nach der Berechtigung.
+
+### Timer & Wecker
+
+Timer und Wecker laufen lokal in Pavi, ohne Claude, und starten sofort. Läuft einer ab, klingelt Pavi und sagt, wofür er gestellt war. Spricht Pavi gerade, kommt die Meldung direkt danach. Die laufenden Timer siehst du mit Countdown im HUD und im ✋-Menü; dort kannst du sie auch einzeln abbrechen. Beendest du Pavi, gehen die Timer verloren.
+
+### Verlauf
+
+**⌃⌥ H** oder ✋-Menü → *Verlauf …* zeigt alle Fragen und Antworten mit Suche. Jeden Eintrag kannst du kopieren oder mit „Nochmal fragen“ erneut stellen. Gespeichert werden die letzten 300 Einträge, nur auf diesem Mac: `~/Library/Application Support/Pavi/verlauf.json`.
 
 ### Was darf Claude?
 

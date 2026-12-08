@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import PaviCore
 
@@ -497,4 +498,73 @@ func runScissors(_ d: ScissorsDetector, _ steps: [([HandFrame], Int)], start: Do
     #expect(WebsiteAddress.url(from: "") == nil)
     #expect(WebsiteAddress.url(from: "kein link") == nil)
     #expect(WebsiteAddress.url(from: "file:///etc/passwd") == nil)
+}
+
+// MARK: - Timer, Gedächtnis, Routinen, Rückfragen
+
+@Test func parsesTimers() {
+    #expect(CommandParser.parse("Timer 10 Minuten") == .timer(seconds: 600, label: nil))
+    #expect(CommandParser.parse("stell einen Timer auf fünf Minuten") == .timer(seconds: 300, label: nil))
+    #expect(CommandParser.parse("Timer für eine halbe Stunde") == .timer(seconds: 1800, label: nil))
+    #expect(CommandParser.parse("Timer 1 Stunde und 30 Minuten") == .timer(seconds: 5400, label: nil))
+    #expect(CommandParser.parse("Timer fünfundzwanzig Sekunden") == .timer(seconds: 25, label: nil))
+    #expect(CommandParser.parse("Erinnere mich in 10 Minuten an die Wäsche") == .timer(seconds: 600, label: "die Wäsche"))
+    #expect(CommandParser.parse("erinnere mich in einer Viertelstunde, dass ich Mama anrufe")
+            == .timer(seconds: 900, label: "ich Mama anrufe"))
+    #expect(CommandParser.parse("Timer stoppen") == .timerCancel)
+    #expect(CommandParser.parse("Wie lange noch?") == .timerStatus)
+    #expect(CommandParser.parse("Weck mich um 7 Uhr 30") == .alarm(TimeOfDay(hour: 7, minute: 30), label: nil))
+    #expect(CommandParser.parse("Wecker um halb acht") == .alarm(TimeOfDay(hour: 7, minute: 30), label: nil))
+    #expect(CommandParser.parse("Erinnere mich um 17 Uhr an das Training")
+            == .alarm(TimeOfDay(hour: 17, minute: 0, flexible: false), label: "das Training"))
+    // Nicht abfangen: Erinnerungen für später gehen an Claude (Erinnerungen-App).
+    #expect(CommandParser.parse("Erinnere mich morgen an den Zahnarzt") == .ask("Erinnere mich morgen an den Zahnarzt"))
+}
+
+@Test func timeOfDayNextDate() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Europe/Berlin")!
+    let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 14, minute: 0))!
+    func hm(_ d: Date) -> (Int, Int, Int) { let c = cal.dateComponents([.day, .hour, .minute], from: d); return (c.day!, c.hour!, c.minute!) }
+    #expect(hm(TimeOfDay(hour: 7, minute: 0).nextDate(after: now, calendar: cal)) == (9, 7, 0))      // Wecker: morgen früh
+    #expect(hm(TimeOfDay(hour: 5, minute: 0, flexible: true).nextDate(after: now, calendar: cal)) == (8, 17, 0)) // „um 5“ → heute 17 Uhr
+    #expect(hm(TimeOfDay(hour: 15, minute: 30).nextDate(after: now, calendar: cal)) == (8, 15, 30))
+}
+
+@Test func timeFormats() {
+    #expect(TimeFormat.spoken(600) == "10 Minuten")
+    #expect(TimeFormat.spoken(60) == "eine Minute")
+    #expect(TimeFormat.spoken(5430) == "eine Stunde, 30 Minuten und 30 Sekunden")
+    #expect(TimeFormat.clock(582) == "9:42")
+    #expect(TimeFormat.clock(3723) == "1:02:03")
+}
+
+@Test func parsesMemory() {
+    #expect(CommandParser.parse("Merk dir, dass ich vegetarisch esse") == .remember("ich vegetarisch esse"))
+    #expect(CommandParser.parse("merk dir bitte mein Lieblingsessen ist Pizza") == .remember("mein Lieblingsessen ist Pizza"))
+    #expect(CommandParser.parse("Vergiss das") == .forget(nil))
+    #expect(CommandParser.parse("Vergiss, dass ich vegetarisch esse") == .forget("ich vegetarisch esse"))
+    #expect(CommandParser.parse("vergiss alles was du über mich weißt") == .forgetAll)
+    #expect(CommandParser.parse("vergiss alles") == .newConversation)
+    let facts = ["ich wohne in Dresden", "ich esse vegetarisch", "mein Hund heißt Bello"]
+    #expect(MemoryParser.bestMatch("dass ich vegetarisch esse", in: facts) == 1)
+    #expect(MemoryParser.bestMatch("wie mein Hund heißt", in: facts) == 2)
+    #expect(MemoryParser.bestMatch("Fußball", in: facts) == nil)
+}
+
+@Test func matchesRoutines() {
+    let r = Routine.defaults
+    #expect(RoutineMatcher.match("Guten Morgen!", routines: r)?.name == "Guten Morgen")
+    #expect(RoutineMatcher.match("guten Morgen Jamie", routines: r)?.name == "Guten Morgen")
+    #expect(RoutineMatcher.match("starte die Routine Feierabend", routines: r)?.name == "Feierabend")
+    #expect(RoutineMatcher.match("Ich mache Feierabend", routines: r)?.name == "Feierabend")
+    #expect(RoutineMatcher.match("wie wird das Wetter morgen früh in Berlin", routines: r) == nil)
+    var off = r; off[0].enabled = false
+    #expect(RoutineMatcher.match("guten Morgen", routines: off) == nil)
+}
+
+@Test func followUpDismissals() {
+    #expect(FollowUp.isDismissal("Danke!"))
+    #expect(FollowUp.isDismissal("nein, danke"))
+    #expect(!FollowUp.isDismissal("und morgen?"))
 }

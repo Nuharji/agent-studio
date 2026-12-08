@@ -167,6 +167,8 @@ struct HUDSnapshot {
     var otherPoints: [Joint: CGPoint] = [:]
     /// Fortschritt der Zwei-Hand-Geste, z. B. „✌️✌️ REIN 1/3“.
     var twoHandLabel: String? = nil
+    /// Laufende Timer/Wecker: (Zeit, Beschriftung)
+    var timers: [HUDTimer] = []
     /// Skelett horizontal spiegeln, wenn Anzeige und Erkennung unterschiedlich gespiegelt sind.
     var flipSkeleton: Bool = false
     var disabledGestures: Int
@@ -178,12 +180,20 @@ struct HUDSnapshot {
     var metrics: HandMetrics?
 }
 
+struct HUDTimer: Identifiable {
+    var id: UUID
+    var time: String
+    var label: String
+    var isAlarm: Bool
+}
+
 // MARK: - Live-Ansicht
 
 struct HUDView: View {
     @ObservedObject var gestures: GestureController
     @ObservedObject var voice: VoiceAssistant
     @ObservedObject var settings: AppSettings
+    @ObservedObject var timers: TimerCenter
     let hotspot: HUDHotspot
 
     var body: some View {
@@ -219,6 +229,12 @@ struct HUDView: View {
             points: gestures.points,
             otherPoints: gestures.otherPoints,
             twoHandLabel: twoHandLabel,
+            timers: timers.timers.map { t in
+                HUDTimer(id: t.id,
+                         time: t.isAlarm ? VoiceAssistant.clockText(t.end).uppercased() : TimeFormat.clock(timers.remaining(t)),
+                         label: (t.label ?? (t.isAlarm ? "Wecker" : "Timer")).uppercased(),
+                         isAlarm: t.isAlarm)
+            },
             flipSkeleton: settings.mirrorPreview != settings.mirrorCamera,
             disabledGestures: settings.disabledGestures.count,
             transcript: voice.transcript,
@@ -241,6 +257,7 @@ struct HUDBody<Camera: View>: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
             coreBar
+            ForEach(snap.timers) { timerChip($0) }
             if snap.gesturesRunning && snap.showCamera {
                 cameraCard
             } else if snap.gesturesRunning {
@@ -372,6 +389,18 @@ struct HUDBody<Camera: View>: View {
         }
         .frame(width: width)
         .paviPanel()
+    }
+
+    private func timerChip(_ t: HUDTimer) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: t.isAlarm ? "alarm" : "timer")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(PaviTheme.accent)
+            Text(t.time).font(PaviTheme.mono(12, .bold)).monospacedDigit().foregroundStyle(PaviTheme.text)
+            Text(t.label).font(PaviTheme.mono(9, .semibold)).tracking(1).foregroundStyle(PaviTheme.textDim).lineLimit(1)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .paviPanel(cut: 6)
     }
 
     private var gestureChip: some View {
