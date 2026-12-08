@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import Combine
+import PaviCore
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -43,6 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKeys.shared.register(keyCode: kVK_ANSI_G, modifiers: controlKey | optionKey) { [weak self] in
             guard let self else { return }
             self.settings.gesturesEnabled.toggle()
+        }
+        // Mini-Menü während der Benutzung öffnen.
+        HotKeys.shared.register(keyCode: kVK_ANSI_M, modifiers: controlKey | optionKey) { [weak self] in
+            self?.statusItem.button?.performClick(nil)
         }
 
         permissions.refresh()
@@ -111,9 +116,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(header)
         menu.addItem(.separator())
 
-        let g = item("Gestensteuerung", #selector(toggleGestures))
+        let g = item("Gestensteuerung  (⌃⌥ G)", #selector(toggleGestures))
         g.state = settings.gesturesEnabled ? .on : .off
         menu.addItem(g)
+        menu.addItem(gestureTogglesItem())
         let v = item("Auf „Hey Pavi“ hören", #selector(toggleVoice))
         v.state = settings.voiceEnabled ? .on : .off
         menu.addItem(v)
@@ -127,6 +133,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("Einstellungen …", #selector(openSettings), key: ","))
         menu.addItem(item("Pavi beenden", #selector(quit), key: "q"))
+    }
+
+    /// Häkchen für jede einzelne Geste. Als eigene Ansicht, damit das Menü beim Anklicken offen bleibt.
+    private func gestureTogglesItem() -> NSMenuItem {
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 3
+        stack.edgeInsets = NSEdgeInsets(top: 2, left: 26, bottom: 6, right: 16)
+        for f in GestureFeature.allCases {
+            let b = NSButton(checkboxWithTitle: f.label, target: self, action: #selector(toggleGestureFeature(_:)))
+            b.state = settings.isGestureEnabled(f) ? .on : .off
+            b.identifier = NSUserInterfaceItemIdentifier(f.rawValue)
+            b.isEnabled = settings.gesturesEnabled
+            b.font = .menuFont(ofSize: 13)
+            stack.addArrangedSubview(b)
+        }
+        let all = NSButton(title: "Alle einschalten", target: self, action: #selector(enableAllGestures(_:)))
+        all.controlSize = .small
+        all.bezelStyle = .rounded
+        all.isEnabled = settings.gesturesEnabled && !settings.disabledGestures.isEmpty
+        stack.addArrangedSubview(all)
+        stack.setFrameSize(stack.fittingSize)
+        let item = NSMenuItem()
+        item.view = stack
+        return item
+    }
+
+    @objc private func toggleGestureFeature(_ sender: NSButton) {
+        guard let raw = sender.identifier?.rawValue, let f = GestureFeature(rawValue: raw) else { return }
+        settings.setGesture(f, enabled: sender.state == .on)
+        // „Alle einschalten“-Knopf aktualisieren
+        if let stack = sender.superview as? NSStackView, let all = stack.arrangedSubviews.last as? NSButton {
+            all.isEnabled = !settings.disabledGestures.isEmpty
+        }
+    }
+
+    @objc private func enableAllGestures(_ sender: NSButton) {
+        settings.disabledGestures = []
+        if let stack = sender.superview as? NSStackView {
+            for case let b as NSButton in stack.arrangedSubviews where b !== sender { b.state = .on }
+        }
+        sender.isEnabled = false
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {

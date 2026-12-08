@@ -16,7 +16,13 @@ final class AppSettings: ObservableObject {
     @Published var smoothing: Double { didSet { d.set(smoothing, forKey: "smoothing") } }
     @Published var scrollSpeed: Double { didSet { d.set(scrollSpeed, forKey: "scrollSpeed") } }
     @Published var invertScroll: Bool { didSet { d.set(invertScroll, forKey: "invertScroll") } }
-    @Published var swipesEnabled: Bool { didSet { d.set(swipesEnabled, forKey: "swipesEnabled") } }
+    /// Einzeln ausgeschaltete Gesten (GestureFeature.rawValue).
+    @Published var disabledGestures: Set<String> { didSet { d.set(Array(disabledGestures).sorted(), forKey: "disabledGestures") } }
+
+    func isGestureEnabled(_ f: GestureFeature) -> Bool { !disabledGestures.contains(f.rawValue) }
+    func setGesture(_ f: GestureFeature, enabled: Bool) {
+        if enabled { disabledGestures.remove(f.rawValue) } else { disabledGestures.insert(f.rawValue) }
+    }
     /// Pinch-Schwelle (relativ zur Handgröße).
     @Published var pinchThreshold: Double { didSet { d.set(pinchThreshold, forKey: "pinchThreshold") } }
     @Published var showDebug: Bool { didSet { d.set(showDebug, forKey: "showDebug") } }
@@ -54,7 +60,12 @@ final class AppSettings: ObservableObject {
         smoothing = dbl("smoothing", 0.8)
         scrollSpeed = dbl("scrollSpeed", 1.6)
         invertScroll = bool("invertScroll", false)
-        swipesEnabled = bool("swipesEnabled", true)
+        if let saved = d.stringArray(forKey: "disabledGestures") {
+            disabledGestures = Set(saved)
+        } else {
+            // Übernahme der früheren Einstellung „Wischgesten“.
+            disabledGestures = bool("swipesEnabled", true) ? [] : [GestureFeature.spaces.rawValue, GestureFeature.missionControl.rawValue]
+        }
         pinchThreshold = dbl("pinchThreshold", 0.30)
         showDebug = bool("showDebug", false)
 
@@ -77,7 +88,7 @@ final class AppSettings: ObservableObject {
         c.minCutoff = smoothing
         c.scrollSpeed = scrollSpeed
         c.invertScroll = invertScroll
-        c.swipesEnabled = swipesEnabled
+        c.disabled = Set(disabledGestures.compactMap(GestureFeature.init(rawValue:)))
         c.thresholds.pinchEnter = CGFloat(pinchThreshold)
         c.thresholds.pinchExit = CGFloat(pinchThreshold + 0.12)
         c.screenBounds = SystemInput.screenBounds()

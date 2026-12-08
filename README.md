@@ -46,7 +46,9 @@ Halte die Hand etwa 40–70 cm vor die Kamera, mit der Handfläche zur Kamera.
 
 Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der erkannten Geste. Die Skelettfarbe zeigt den Modus: grün = Zeiger, gelb = Klick, cyan = Scrollen, orange = Pause, pink = Assistent.
 
-**Feintuning** findest du unter *Einstellungen → Gesten*: Zeigertempo, Glättung, Klick-Empfindlichkeit, Scrolltempo und Wischgesten an/aus. Mit *Messwerte anzeigen* erscheinen im Kamerafenster die Rohwerte der Erkennung. Die Schwellwerte stehen in [`HandGeometry.swift`](Sources/PaviCore/HandGeometry.swift) (`PoseThresholds`).
+**Einzelne Gesten ausschalten:** Klick auf ✋ in der Menüleiste oder drück **⌃⌥ M**. Unter „Gestensteuerung“ steht jede Geste mit einem Häkchen. Das Menü bleibt beim Anklicken offen, sodass du mehrere Gesten nacheinander umschalten kannst. „Alle einschalten“ macht alles wieder an. Dieselben Schalter findest du in den Einstellungen unter *Gesten*.
+
+**Feintuning** findest du unter *Einstellungen → Gesten*: Zeigertempo, Glättung, Klick-Empfindlichkeit und Scrolltempo. Mit *Messwerte anzeigen* erscheinen im Kamerafenster die Rohwerte der Erkennung. Die Schwellwerte stehen in [`HandGeometry.swift`](Sources/PaviCore/HandGeometry.swift) (`PoseThresholds`).
 
 ## Sprachassistent
 
@@ -54,6 +56,7 @@ Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der er
 - Sprich danach deinen Befehl. Nach einer kurzen Pause schickt Pavi ihn ab.
 - **⌃⌥ Leertaste** während Pavi spricht: Pavi verstummt und hört dir wieder zu.
 - **⌃⌥ G**: Gestensteuerung an/aus.
+- **⌃⌥ M**: Mini-Menü öffnen, z. B. um einzelne Gesten abzuschalten.
 
 Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 

@@ -177,6 +177,36 @@ func feed(_ e: GestureEngine, _ f: (Int) -> HandFrame?, from start: Int = 0, cou
     #expect(r.events == ["down-left-1", "up-left-1"])
 }
 
+@Test func disabledGesturesDoNothing() {
+    let (e, r) = engine()
+    e.config.disabled = [.click, .scroll, .spaces, .voice, .rightClick]
+    var t = 0.0
+    feed(e, { _ in makeHand() }, count: 5, t0: &t)
+    feed(e, { _ in makeHand(thumb: "pinchIndex") }, count: 4, t0: &t)
+    feed(e, { _ in makeHand() }, count: 3, t0: &t)
+    feed(e, { _ in makeHand(thumb: "pinchMiddle") }, count: 4, t0: &t)
+    feed(e, { _ in makeHand() }, count: 3, t0: &t)
+    feed(e, { i in makeHand(ring: .folded, little: .folded, thumb: "in", offset: CGPoint(x: 0, y: -0.01 * CGFloat(i))) }, count: 20, t0: &t)
+    feed(e, { _ in makeHand(index: .folded, middle: .folded, ring: .folded, little: .extended, thumb: "out") }, count: 40, t0: &t)
+    feed(e, { _ in makeHand() }, count: 5, t0: &t)
+    feed(e, { i in makeHand(offset: CGPoint(x: -0.05 * CGFloat(i), y: 0)) }, count: 8, t0: &t)
+    #expect(r.events.filter { !$0.hasPrefix("drag") }.isEmpty)
+    #expect(r.scrolled.dy == 0)
+    #expect(r.voice == 0)
+    #expect(r.actions.isEmpty)
+}
+
+@Test func disabledMoveAndDrag() {
+    let (e, r) = engine()
+    e.config.disabled = [.move, .drag]
+    var t = 0.0
+    feed(e, { i in makeHand(offset: CGPoint(x: 0.004 * CGFloat(i), y: 0)) }, count: 30, t0: &t)
+    #expect(r.moves.isEmpty)                       // Zeiger bleibt stehen
+    feed(e, { i in makeHand(thumb: "pinchIndex", offset: CGPoint(x: 0.01 * CGFloat(i), y: 0)) }, count: 20, t0: &t)
+    feed(e, { _ in makeHand() }, count: 3, t0: &t)
+    #expect(r.events == ["down-left-1", "up-left-1"]) // Klick ja, Ziehen nein
+}
+
 @Test func filterSmoothsJitter() {
     var f = OneEuroFilter(minCutoff: 1, beta: 0)
     var out: [Double] = []

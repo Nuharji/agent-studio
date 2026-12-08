@@ -21,6 +21,24 @@ public protocol InputSink: AnyObject {
     func activateVoice()
 }
 
+/// Einzeln abschaltbare Gesten.
+public enum GestureFeature: String, CaseIterable, Sendable {
+    case move, click, drag, rightClick, scroll, spaces, missionControl, voice
+
+    public var label: String {
+        switch self {
+        case .move: "✋ Zeiger bewegen"
+        case .click: "👌 Klicken (Daumen + Zeigefinger)"
+        case .drag: "Ziehen (Klick halten + bewegen)"
+        case .rightClick: "Rechtsklick (Daumen + Mittelfinger)"
+        case .scroll: "✌️ Scrollen"
+        case .spaces: "🖐 Schreibtisch wechseln (seitlich wischen)"
+        case .missionControl: "🖐 Mission Control (nach oben wischen)"
+        case .voice: "🤙 Assistent-Geste"
+        }
+    }
+}
+
 public struct GestureConfig: Sendable, Equatable {
     /// Bereich aller Bildschirme in globalen Koordinaten.
     public var screenBounds: CGRect = CGRect(x: 0, y: 0, width: 1440, height: 900)
@@ -32,7 +50,9 @@ public struct GestureConfig: Sendable, Equatable {
     /// Scroll-Verstärkung (1 = Hand bewegt Inhalt so weit wie den Zeiger).
     public var scrollSpeed: Double = 1.6
     public var invertScroll: Bool = false
-    public var swipesEnabled: Bool = true
+    /// Ausgeschaltete Gesten.
+    public var disabled: Set<GestureFeature> = []
+    public func allows(_ f: GestureFeature) -> Bool { !disabled.contains(f) }
     /// Ab so vielen Pixeln Bewegung wird ein gehaltener Pinch zum Ziehen.
     public var dragThreshold: CGFloat = 28
     public var thresholds = PoseThresholds()
@@ -209,7 +229,7 @@ public final class GestureEngine {
 
         switch new {
         case .pinchIndex:
-            guard let sink else { return }
+            guard config.allows(.click), let sink else { return }
             let pos = sink.cursorPosition
             var count = 1
             if let up = lastUp, t - up.t < 0.45, hypot(pos.x - up.pos.x, pos.y - up.pos.y) < 12 {
@@ -218,7 +238,7 @@ public final class GestureEngine {
             sink.mouseDown(.left, at: pos, clickCount: count)
             leftPinch = LeftPinch(start: t, cursor: pos, mapped: smooth, dragging: false, clickCount: count)
         case .pinchMiddle:
-            guard let sink else { return }
+            guard config.allows(.rightClick), let sink else { return }
             let pos = sink.cursorPosition
             sink.mouseDown(.right, at: pos, clickCount: 1)
             sink.mouseUp(.right, at: pos, clickCount: 1)
@@ -236,13 +256,13 @@ public final class GestureEngine {
         guard let pose = stablePose else { return }
         switch pose {
         case .pointer, .openPalm:
-            move(to: smooth, dragging: false)
-            if pose == .openPalm && config.swipesEnabled {
+            if config.allows(.move) { move(to: smooth, dragging: false) }
+            if pose == .openPalm && (config.allows(.spaces) || config.allows(.missionControl)) {
                 detectSwipe(t: t, palm: palm)
             }
         case .pinchIndex:
             guard var lp = leftPinch else { return }
-            if !lp.dragging {
+            if !lp.dragging && config.allows(.drag) {
                 let moved = hypot(smooth.x - lp.mapped.x, smooth.y - lp.mapped.y)
                 if t - lp.start > 0.12 && moved > config.dragThreshold {
                     lp.dragging = true
@@ -255,6 +275,7 @@ public final class GestureEngine {
                 move(to: smooth, dragging: true)
             }
         case .victory:
+            guard config.allows(.scroll) else { break }
             guard let prev = scrollPrev else { scrollPrev = smooth; return }
             let sign: CGFloat = config.invertScroll ? -1 : 1
             let dy = (smooth.y - prev.y) * CGFloat(config.scrollSpeed) * sign + scrollRemainder.y
@@ -267,7 +288,7 @@ public final class GestureEngine {
             }
             scrollPrev = smooth
         case .phone:
-            if let s = phoneStart, t - s >= Self.voiceHoldTime, t - lastVoice > 2.5 {
+            if config.allows(.voice), let s = phoneStart, t - s >= Self.voiceHoldTime, t - lastVoice > 2.5 {
                 lastVoice = t
                 sink?.activateVoice()
             }
@@ -307,10 +328,10 @@ public final class GestureEngine {
         let dx = palm.x - start.palm.x
         let dy = palm.y - start.palm.y
         var action: SystemAction?
-        if abs(dx) > 0.2 && abs(dx) > 2 * abs(dy) {
+        if abs(dx) > 0.2 && abs(dx) > 2 * abs(dy) && config.allows(.spaces) {
             // Wie auf dem Trackpad: nach links wischen → Schreibtisch rechts.
             action = dx < 0 ? .spaceRight : .spaceLeft
-        } else if dy < -0.2 && abs(dy) > 2 * abs(dx) {
+        } else if dy < -0.2 && abs(dy) > 2 * abs(dx) && config.allows(.missionControl) {
             action = .missionControl
         }
         guard let action else { return }

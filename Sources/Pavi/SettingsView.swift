@@ -1,4 +1,5 @@
 import AVFoundation
+import PaviCore
 import SwiftUI
 
 /// Ersetzt @State (dessen Makro-Plugin den Command Line Tools fehlt).
@@ -79,7 +80,12 @@ struct SettingsView: View {
             Section("Scrollen & Wischen") {
                 slider("Scrolltempo", value: $settings.scrollSpeed, in: 0.4...5, left: "langsam", right: "schnell")
                 Toggle("Scrollrichtung umkehren", isOn: $settings.invertScroll)
-                Toggle("Wischgesten (Schreibtisch wechseln, Mission Control)", isOn: $settings.swipesEnabled)
+            }
+            Section("Einzelne Gesten (auch im ✋-Menü, ⌃⌥ M)") {
+                ForEach(GestureFeature.allCases, id: \.self) { f in
+                    Toggle(f.label, isOn: Binding(get: { settings.isGestureEnabled(f) },
+                                                  set: { settings.setGesture(f, enabled: $0) }))
+                }
             }
             Section("Kamera") {
                 Toggle("Kamerabild spiegeln (bei normalen Webcams an lassen)", isOn: $settings.mirrorCamera)
