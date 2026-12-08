@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Pavis Gesicht: ein holografischer Kopf im HUD-Stil mit Bob-Frisur, Lidstrich und Lächeln.
+/// Pavis Gesicht: ein Anime-Katzenmädchen mit hellblauen Haaren, Katzenohren und Glöckchen-Halsband.
 /// Reagiert auf den Assistenten-Zustand:
-/// - bereit: entspannter Blick, schiefes Lächeln, ab und zu ein Zwinkern
-/// - zuhören: wache Augen, Schallwellen am Ohr
-/// - denken: Blick nach oben, Scan-Linie
+/// - bereit: Katzenmund mit Eckzahn, Blick wandert, ab und zu ein Zwinkern
+/// - zuhören: Ohren gespitzt, große Augen
+/// - denken: Blick nach oben, Ohren schräg, Gedankenpunkte
 /// - sprechen: Mund bewegt sich
-/// - aus: Augen zu, gedimmt
+/// - aus: schläft (Augen zu, „z“)
+/// Blinzeln, Ohrenzucken und leichtes Atmen laufen immer.
 struct PaviAvatar: View {
     let state: VoiceState
     /// Feste Zeit (für Vorschaubilder); nil = live animiert.
@@ -29,294 +30,350 @@ private struct AvatarPainter {
     let state: VoiceState
     let t: Double
 
-    private let accent = PaviTheme.accent
-    private let deep = PaviTheme.accentDeep
-    private let glow = Color(red: 0.55, green: 1.0, blue: 0.92)
-    private let lip = Color(red: 1.0, green: 0.42, blue: 0.62)
+    // Farben
+    private let skin = Color(red: 1.0, green: 0.90, blue: 0.85)
+    private let skinShade = Color(red: 0.97, green: 0.78, blue: 0.75)
+    private let hairLight = Color(red: 0.74, green: 0.93, blue: 1.0)
+    private let hair = Color(red: 0.45, green: 0.77, blue: 0.99)
+    private let hairDark = Color(red: 0.26, green: 0.52, blue: 0.88)
+    private let line = Color(red: 0.22, green: 0.20, blue: 0.36)
+    private let irisTop = Color(red: 0.16, green: 0.30, blue: 0.82)
+    private let irisBottom = Color(red: 0.50, green: 0.84, blue: 1.0)
+    private let blush = Color(red: 1.0, green: 0.50, blue: 0.58)
+    private let earInner = Color(red: 1.0, green: 0.84, blue: 0.88)
+    private let mouthInner = Color(red: 0.62, green: 0.16, blue: 0.28)
+    private let tongue = Color(red: 1.0, green: 0.52, blue: 0.60)
 
-    // MARK: Ausdruck je Zustand
+    // MARK: Ausdruck
 
-    /// 0 = zu, 1 = offen
-    private var eyeOpen: (left: CGFloat, right: CGFloat) {
-        let blink = Self.pulse(t, period: 4.3, width: 0.16)
-        var base: CGFloat
-        switch state {
-        case .off: return (0.05, 0.05)
-        case .waiting: base = 0.78       // entspannt, leicht verträumt
-        case .listening: base = 1.08
-        case .thinking: base = 0.85
-        case .speaking: base = 0.92
-        }
-        let open = base * (1 - blink)
-        // Zwinkern (rechtes Auge) beim Warten
-        let wink = state == .waiting ? Self.pulse(t + 2, period: 11, width: 0.45) : 0
-        return (open, open * (1 - wink * 0.95))
-    }
-
-    private var winking: CGFloat { state == .waiting ? Self.pulse(t + 2, period: 11, width: 0.45) : 0 }
-
-    /// Blickrichtung (-1…1)
-    private var gaze: CGPoint {
-        switch state {
-        case .off: return .zero
-        case .waiting: return CGPoint(x: 0.45 * sin(t * 0.37), y: 0.15 * sin(t * 0.23))
-        case .listening: return CGPoint(x: 0.1 * sin(t * 1.3), y: 0)
-        case .thinking:
-            // Ruckartige Blicksprünge nach oben links/rechts
-            let step = floor(t * 1.4)
-            return CGPoint(x: sin(step * 12.9898) > 0 ? 0.7 : -0.6, y: -0.75)
-        case .speaking: return CGPoint(x: 0.15 * sin(t * 0.9), y: 0.05)
-        }
-    }
-
-    /// Mundöffnung 0…1
-    private var mouthOpen: CGFloat {
-        switch state {
-        case .speaking:
-            let v = abs(sin(t * 9.0) * sin(t * 2.7 + 1)) * (0.7 + 0.3 * sin(t * 1.3))
-            return CGFloat(0.12 + 0.88 * v)
-        case .listening: return 0.18
-        default: return 0
-        }
-    }
-
-    /// Glühen (pulsiert)
-    private var aura: CGFloat {
-        switch state {
-        case .off: 0.25
-        case .waiting: 0.55 + 0.1 * CGFloat(sin(t * 1.6))
-        case .listening: 0.8 + 0.2 * CGFloat(sin(t * 6))
-        case .thinking: 0.7 + 0.15 * CGFloat(sin(t * 3))
-        case .speaking: 0.75 + 0.25 * mouthOpen
-        }
-    }
-
-    /// Kurzer Ausschlag 0…1, einmal pro Periode.
     static func pulse(_ t: Double, period: Double, width: Double) -> CGFloat {
         let phase = t.truncatingRemainder(dividingBy: period)
         guard phase < width else { return 0 }
         return CGFloat(sin(phase / width * .pi))
     }
 
+    private var winking: CGFloat { state == .waiting ? Self.pulse(t + 2, period: 11, width: 0.5) : 0 }
+
+    /// 0 = zu, 1 = offen (je Auge)
+    private var eyeOpen: (CGFloat, CGFloat) {
+        if state == .off { return (0, 0) }
+        let blink = Self.pulse(t, period: 4.3, width: 0.17)
+        let base: CGFloat = state == .listening ? 1.08 : (state == .thinking ? 0.9 : 1)
+        let o = base * (1 - blink)
+        return (o, o * (1 - winking))
+    }
+
+    private var gaze: CGPoint {
+        switch state {
+        case .off: return .zero
+        case .waiting: return CGPoint(x: 0.5 * sin(t * 0.37), y: 0.15 * sin(t * 0.23))
+        case .listening: return CGPoint(x: 0.1 * sin(t * 1.1), y: 0)
+        case .thinking:
+            let step = floor(t * 1.2)
+            return CGPoint(x: sin(step * 12.9898) > 0 ? 0.6 : -0.5, y: -0.8)
+        case .speaking: return CGPoint(x: 0.15 * sin(t * 0.9), y: 0.05)
+        }
+    }
+
+    private var mouthOpen: CGFloat {
+        guard state == .speaking else { return 0 }
+        let v = abs(sin(t * 9.0) * sin(t * 2.7 + 1)) * (0.7 + 0.3 * sin(t * 1.3))
+        return CGFloat(0.15 + 0.85 * v)
+    }
+
+    /// Ohrenwinkel (Grad, nach außen positiv) und Größe
+    private var ear: (angle: Double, scale: CGFloat) {
+        let twitch = Double(Self.pulse(t + 0.7, period: 5.7, width: 0.25)) * 9
+        switch state {
+        case .off: return (14, 0.92)                         // hängen etwas
+        case .listening: return (-4 + 3 * sin(t * 5), 1.1)   // gespitzt
+        case .thinking: return (8 + twitch, 1)
+        default: return (twitch, 1)
+        }
+    }
+
     // MARK: Zeichnen (Koordinaten 0…100)
 
     func draw(_ context: GraphicsContext, size: CGSize) {
         let u = min(size.width, size.height) / 100
-        let ox = (size.width - 100 * u) / 2, oy = (size.height - 100 * u) / 2
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: ox + x * u, y: oy + y * u) }
-
         var ctx = context
-        ctx.opacity = state == .off ? 0.5 : 1
+        ctx.translateBy(x: (size.width - 100 * u) / 2, y: (size.height - 100 * u) / 2)
+        ctx.scaleBy(x: u, y: u)
 
-        // Aura
-        let auraRect = CGRect(origin: p(4, 6), size: CGSize(width: 92 * u, height: 92 * u))
-        ctx.fill(Path(ellipseIn: auraRect),
-                 with: .radialGradient(Gradient(colors: [accent.opacity(0.35 * aura), accent.opacity(0)]),
-                                       center: p(50, 52), startRadius: 0, endRadius: 46 * u))
+        // weicher Schein hinter dem Kopf
+        ctx.fill(Path(ellipseIn: CGRect(x: 6, y: 4, width: 88, height: 88)),
+                 with: .radialGradient(Gradient(colors: [hair.opacity(0.35), hair.opacity(0)]),
+                                       center: CGPoint(x: 50, y: 46), startRadius: 0, endRadius: 44))
 
-        // Haare hinten (Bob, links länger)
-        var back = Path()
-        back.move(to: p(50, 9))
-        back.addCurve(to: p(84, 44), control1: p(72, 8), control2: p(86, 24))
-        back.addCurve(to: p(80, 76), control1: p(83, 58), control2: p(84, 70))
-        back.addCurve(to: p(70, 74), control1: p(77, 79), control2: p(72, 78))
-        back.addLine(to: p(30, 80))
-        back.addCurve(to: p(15, 82), control1: p(24, 84), control2: p(17, 85))
-        back.addCurve(to: p(16, 40), control1: p(13, 66), control2: p(12, 52))
-        back.addCurve(to: p(50, 9), control1: p(18, 22), control2: p(32, 9))
-        back.closeSubpath()
-        ctx.fill(back, with: .linearGradient(Gradient(colors: [deep.opacity(0.95), Color(red: 0.02, green: 0.22, blue: 0.24)]),
-                                             startPoint: p(50, 10), endPoint: p(50, 85)))
+        let breath = CGFloat(sin(t * 1.6)) * 0.6
+        ctx.translateBy(x: 0, y: breath)
+        let sway = CGFloat(sin(t * 1.1)) * 1.2
 
-        // Gesicht
-        var face = Path()
-        face.move(to: p(50, 20))
-        face.addCurve(to: p(74, 46), control1: p(66, 20), control2: p(75, 31))
-        face.addCurve(to: p(50, 88), control1: p(73, 66), control2: p(61, 87.5))
-        face.addCurve(to: p(26, 46), control1: p(39, 87.5), control2: p(27, 66))
-        face.addCurve(to: p(50, 20), control1: p(25, 31), control2: p(34, 20))
-        face.closeSubpath()
-        ctx.fill(face, with: .linearGradient(Gradient(colors: [Color(red: 0.10, green: 0.32, blue: 0.32), Color(red: 0.03, green: 0.12, blue: 0.13)]),
-                                             startPoint: p(40, 22), endPoint: p(58, 90)))
-        // Wangenknochen-Licht
-        ctx.fill(Path(ellipseIn: CGRect(origin: p(28, 56), size: CGSize(width: 12 * u, height: 7 * u))),
-                 with: .radialGradient(Gradient(colors: [lip.opacity(0.22), lip.opacity(0)]), center: p(34, 59.5), startRadius: 0, endRadius: 7 * u))
-        ctx.fill(Path(ellipseIn: CGRect(origin: p(60, 56), size: CGSize(width: 12 * u, height: 7 * u))),
-                 with: .radialGradient(Gradient(colors: [lip.opacity(0.22 + 0.25 * winking), lip.opacity(0)]), center: p(66, 59.5), startRadius: 0, endRadius: 7 * u))
-        var glowCtx = ctx
-        glowCtx.addFilter(.shadow(color: accent.opacity(0.9), radius: 3 * u))
-        glowCtx.stroke(face, with: .color(accent.opacity(0.85)), lineWidth: 1.1 * u)
-
-        // Schaltkreis-Linien auf der Wange (holografisch)
-        var circuit = Path()
-        circuit.move(to: p(70, 62)); circuit.addLine(to: p(64, 66)); circuit.addLine(to: p(64, 71))
-        circuit.move(to: p(72, 56)); circuit.addLine(to: p(67, 59))
-        ctx.stroke(circuit, with: .color(accent.opacity(0.55)), lineWidth: 0.6 * u)
-        ctx.fill(Path(ellipseIn: CGRect(origin: p(63.2, 70.5), size: CGSize(width: 1.6 * u, height: 1.6 * u))), with: .color(glow))
-
-        drawEyes(ctx, p: p, u: u)
-        drawBrows(ctx, p: p, u: u)
-
-        // Nase
-        var nose = Path()
-        nose.move(to: p(50.8, 61)); nose.addQuadCurve(to: p(49, 66), control: p(51.8, 64.5))
-        ctx.stroke(nose, with: .color(accent.opacity(0.35)), style: StrokeStyle(lineWidth: 0.7 * u, lineCap: .round))
-
-        drawMouth(ctx, p: p, u: u)
-
-        // feine Rasterzeilen (Hologramm)
-        var lines = ctx
-        lines.clip(to: face)
-        var y: CGFloat = 20
-        while y < 90 {
-            lines.fill(Path(CGRect(origin: p(20, y), size: CGSize(width: 60 * u, height: 0.35 * u))), with: .color(.black.opacity(0.16)))
-            y += 2.2
-        }
-
-        // Pony (seitlich gescheitelt, vorne über dem Gesicht)
-        var fringe = Path()
-        fringe.move(to: p(23, 46))
-        fringe.addCurve(to: p(48, 9), control1: p(19, 26), control2: p(30, 9))
-        fringe.addCurve(to: p(82, 42), control1: p(68, 9), control2: p(82, 22))
-        fringe.addCurve(to: p(77, 60), control1: p(82, 50), control2: p(80, 56))
-        // Unterkante: von der rechten Schläfe schräg hoch zum Scheitel
-        fringe.addCurve(to: p(42, 24), control1: p(74, 42), control2: p(60, 26))
-        fringe.addCurve(to: p(29, 33), control1: p(36, 24), control2: p(31, 28))
-        fringe.addCurve(to: p(23, 46), control1: p(27, 38), control2: p(25, 43))
-        fringe.closeSubpath()
-        ctx.fill(fringe, with: .linearGradient(Gradient(colors: [glow, accent, deep]),
-                                               startPoint: p(30, 12), endPoint: p(70, 42)))
-        // Glanzsträhnen
-        for (a, b, c) in [(p(27, 38), p(44, 14), p(31, 20)), (p(48, 15), p(76, 48), p(70, 20)), (p(54, 22), p(74, 54), p(70, 30))] {
-            var s = Path(); s.move(to: a); s.addQuadCurve(to: b, control: c)
-            ctx.stroke(s, with: .color(.white.opacity(0.55)), style: StrokeStyle(lineWidth: 0.7 * u, lineCap: .round))
-        }
-
-        // Ohr-Wellen beim Zuhören
-        if state == .listening {
-            for k in 0..<3 {
-                let f = CGFloat((t * 1.2 + Double(k) / 3).truncatingRemainder(dividingBy: 1))
-                var w = Path()
-                w.addArc(center: p(80, 54), radius: (5 + f * 14) * u, startAngle: .degrees(-40), endAngle: .degrees(40), clockwise: false)
-                ctx.stroke(w, with: .color(accent.opacity(0.8 * (1 - f))), lineWidth: 1 * u)
-            }
-        }
-
-        // Scan-Linie beim Denken
-        if state == .thinking {
-            let y = 20 + CGFloat((t * 0.8).truncatingRemainder(dividingBy: 1)) * 70
-            var c = ctx
-            c.clip(to: face)
-            c.fill(Path(CGRect(origin: p(20, y - 1.5), size: CGSize(width: 60 * u, height: 3 * u))),
-                   with: .linearGradient(Gradient(colors: [accent.opacity(0), glow.opacity(0.7), accent.opacity(0)]),
-                                         startPoint: p(20, y), endPoint: p(80, y)))
-        }
-
+        drawBackHair(ctx, sway: sway)
+        drawBody(ctx)
+        drawEars(ctx)
+        drawFace(ctx)
+        drawEyes(ctx)
+        drawMouth(ctx)
+        drawBangs(ctx, sway: sway)
+        drawExtras(ctx)
     }
 
-    private func drawEyes(_ ctx: GraphicsContext, p: (CGFloat, CGFloat) -> CGPoint, u: CGFloat) {
-        let open = eyeOpen
-        for (cx, o, side) in [(CGFloat(39), open.left, CGFloat(-1)), (CGFloat(61), open.right, CGFloat(1))] {
-            let cy: CGFloat = 52
-            let w: CGFloat = 8
-            let h = 5 * max(o, 0.02)
-            // Mandelform
-            var eye = Path()
-            eye.move(to: p(cx - w * side, cy + 0.4))
-            eye.addQuadCurve(to: p(cx + w * side, cy - 1.0), control: p(cx, cy - 2 * h))
-            eye.addQuadCurve(to: p(cx - w * side, cy + 0.4), control: p(cx, cy + 1.3 * h))
-            eye.closeSubpath()
-            if o > 0.1 {
-                ctx.fill(eye, with: .color(Color(red: 0.01, green: 0.06, blue: 0.07)))
-                var iris = ctx
-                iris.clip(to: eye)
-                let g = gaze
-                let ic = p(cx + g.x * 2.6, cy - 0.3 + g.y * 1.6)
-                let r: CGFloat = 3.3 * u
-                iris.fill(Path(ellipseIn: CGRect(x: ic.x - r * 1.8, y: ic.y - r * 1.8, width: r * 3.6, height: r * 3.6)),
-                          with: .radialGradient(Gradient(colors: [accent.opacity(0.5), accent.opacity(0)]), center: ic, startRadius: 0, endRadius: r * 1.8))
-                iris.fill(Path(ellipseIn: CGRect(x: ic.x - r, y: ic.y - r, width: 2 * r, height: 2 * r)),
-                          with: .radialGradient(Gradient(colors: [.white, glow, accent, deep]), center: ic, startRadius: 0, endRadius: r))
-                iris.fill(Path(ellipseIn: CGRect(x: ic.x - r * 0.35, y: ic.y - r * 0.35, width: r * 0.7, height: r * 0.7)), with: .color(.black.opacity(0.75)))
-                // Lichtreflex
-                iris.fill(Path(ellipseIn: CGRect(x: ic.x + r * 0.15, y: ic.y - r * 0.75, width: r * 0.55, height: r * 0.55)), with: .color(.white))
-            }
-            // Oberlid mit Lidstrich und Flügel
-            var lid = Path()
-            lid.move(to: p(cx - w * side, cy + 0.4))
-            lid.addQuadCurve(to: p(cx + w * side, cy - 1.0), control: p(cx, cy - 2 * h))
-            lid.addLine(to: p(cx + (w + 3.2) * side, cy - 3.4))   // Cat-Eye
-            var lidCtx = ctx
-            lidCtx.addFilter(.shadow(color: accent.opacity(0.8), radius: 1.5 * u))
-            lidCtx.stroke(lid, with: .color(glow), style: StrokeStyle(lineWidth: 1.3 * u, lineCap: .round, lineJoin: .round))
-        }
+    private func drawBackHair(_ ctx: GraphicsContext, sway: CGFloat) {
+        var p = Path()
+        p.move(to: CGPoint(x: 50, y: 10))
+        p.addCurve(to: CGPoint(x: 84, y: 44), control1: CGPoint(x: 72, y: 10), control2: CGPoint(x: 84, y: 26))
+        p.addCurve(to: CGPoint(x: 88 + sway, y: 96), control1: CGPoint(x: 85, y: 64), control2: CGPoint(x: 90 + sway, y: 82))
+        p.addLine(to: CGPoint(x: 12 + sway, y: 96))
+        p.addCurve(to: CGPoint(x: 16, y: 44), control1: CGPoint(x: 10 + sway, y: 82), control2: CGPoint(x: 15, y: 64))
+        p.addCurve(to: CGPoint(x: 50, y: 10), control1: CGPoint(x: 16, y: 26), control2: CGPoint(x: 28, y: 10))
+        p.closeSubpath()
+        ctx.fill(p, with: .linearGradient(Gradient(colors: [hair, hairDark]), startPoint: CGPoint(x: 50, y: 20), endPoint: CGPoint(x: 50, y: 96)))
     }
 
-    private func drawBrows(_ ctx: GraphicsContext, p: (CGFloat, CGFloat) -> CGPoint, u: CGFloat) {
-        let raise: (CGFloat, CGFloat) = switch state {
-        case .off: (0, 0)
-        case .waiting: (0, 1.6 + 1.5 * winking)    // eine Braue keck hochgezogen
-        case .listening: (2.2, 2.2)
-        case .thinking: (2.5, -0.5)
-        case .speaking: (1.0 + 0.8 * mouthOpen, 1.0 + 0.8 * mouthOpen)
-        }
-        for (cx, r, side) in [(CGFloat(39), raise.0, CGFloat(-1)), (CGFloat(61), raise.1, CGFloat(1))] {
-            var b = Path()
-            b.move(to: p(cx - 6 * side, 45.5 - r * 0.5))
-            b.addQuadCurve(to: p(cx + 7.5 * side, 44.5 - r), control: p(cx + 1 * side, 41.5 - r * 1.2))
-            ctx.stroke(b, with: .color(accent.opacity(0.9)), style: StrokeStyle(lineWidth: 1.1 * u, lineCap: .round))
-        }
+    private func drawBody(_ ctx: GraphicsContext) {
+        // Hals
+        ctx.fill(Path(CGRect(x: 43.5, y: 68, width: 13, height: 22)), with: .color(skinShade))
+        // Oberteil (hochgeschlossen, schlicht)
+        var top = Path()
+        top.move(to: CGPoint(x: 14, y: 100))
+        top.addCurve(to: CGPoint(x: 38, y: 86), control1: CGPoint(x: 16, y: 92), control2: CGPoint(x: 26, y: 87))
+        top.addQuadCurve(to: CGPoint(x: 62, y: 86), control: CGPoint(x: 50, y: 92))
+        top.addCurve(to: CGPoint(x: 86, y: 100), control1: CGPoint(x: 74, y: 87), control2: CGPoint(x: 84, y: 92))
+        top.closeSubpath()
+        ctx.fill(top, with: .linearGradient(Gradient(colors: [Color(red: 0.20, green: 0.22, blue: 0.34), Color(red: 0.10, green: 0.11, blue: 0.18)]),
+                                            startPoint: CGPoint(x: 50, y: 86), endPoint: CGPoint(x: 50, y: 100)))
+        var trim = Path()
+        trim.move(to: CGPoint(x: 38, y: 86)); trim.addQuadCurve(to: CGPoint(x: 62, y: 86), control: CGPoint(x: 50, y: 92))
+        ctx.stroke(trim, with: .color(irisBottom.opacity(0.8)), lineWidth: 0.9)
+        // Halsband mit Glöckchen
+        ctx.fill(Path(roundedRect: CGRect(x: 42.5, y: 76, width: 15, height: 3.2), cornerRadius: 1.2), with: .color(Color(red: 0.12, green: 0.10, blue: 0.16)))
+        let swing = CGFloat(sin(t * 2.2)) * 0.5
+        let bell = CGRect(x: 47.8 + swing, y: 78.4, width: 4.4, height: 4.4)
+        ctx.fill(Path(ellipseIn: bell), with: .radialGradient(Gradient(colors: [Color(red: 1, green: 0.95, blue: 0.6), Color(red: 0.95, green: 0.72, blue: 0.2)]),
+                                                              center: CGPoint(x: bell.midX - 0.6, y: bell.midY - 0.8), startRadius: 0, endRadius: 2.8))
+        var slit = Path(); slit.move(to: CGPoint(x: bell.midX - 1.2, y: bell.midY + 0.7)); slit.addLine(to: CGPoint(x: bell.midX + 1.2, y: bell.midY + 0.7))
+        ctx.stroke(slit, with: .color(Color(red: 0.55, green: 0.38, blue: 0.1)), lineWidth: 0.5)
     }
 
-    private func drawMouth(_ ctx: GraphicsContext, p: (CGFloat, CGFloat) -> CGPoint, u: CGFloat) {
-        let cy: CGFloat = 74
-        let open = mouthOpen
-        // Lächeln: rechts höher (schiefes Grinsen), beim Zwinkern breiter
-        let smirk: CGFloat = switch state {
-        case .waiting: 1.6 + 1.2 * winking
-        case .speaking: 0.8
-        case .listening: 0.5
-        case .thinking: -0.3
-        case .off: 0.4
-        }
-        let shift: CGFloat = state == .thinking ? 2.0 : 0
-        let left = p(43 + shift, cy - smirk * 0.4)
-        let right = p(57.5 + shift, cy - smirk)
-        let mid = 50 + shift
-
-        // Oberlippe (Amorbogen)
-        var upper = Path()
-        upper.move(to: left)
-        upper.addQuadCurve(to: p(mid - 1.3, cy - 2.0 - open * 0.6), control: p(mid - 4, cy - 2.2))
-        upper.addQuadCurve(to: p(mid + 1.3, cy - 2.0 - open * 0.6), control: p(mid, cy - 0.9))
-        upper.addQuadCurve(to: right, control: p(mid + 4.5, cy - 2.4))
-        // Unterlippe
-        let drop = 2.6 + open * 4.5
-        upper.addQuadCurve(to: left, control: p(mid + 0.5, cy + drop + 1.2))
-        upper.closeSubpath()
-        ctx.fill(upper, with: .linearGradient(Gradient(colors: [lip.opacity(0.95), Color(red: 0.75, green: 0.18, blue: 0.42)]),
-                                              startPoint: p(mid, cy - 2.5), endPoint: p(mid, cy + drop)))
-        // Mundspalt bzw. geöffneter Mund
-        if open > 0.08 {
+    private func drawEars(_ ctx: GraphicsContext) {
+        let (angle, scale) = ear
+        for side in [CGFloat(-1), 1] {
+            let pivot = CGPoint(x: 50 + 20 * side, y: 22)
+            let rot = CGAffineTransform(translationX: pivot.x, y: pivot.y)
+                .rotated(by: CGFloat(angle) * side * .pi / 180)
+                .scaledBy(x: scale, y: scale)
+            func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * side, y: y).applying(rot) }
+            var outer = Path()
+            outer.move(to: pt(-10, 5))
+            outer.addQuadCurve(to: pt(4, -21), control: pt(-6, -12))
+            outer.addQuadCurve(to: pt(11, 4), control: pt(12, -10))
+            outer.closeSubpath()
+            ctx.fill(outer, with: .linearGradient(Gradient(colors: [hairLight, hair]), startPoint: pt(4, -20), endPoint: pt(0, 4)))
+            ctx.stroke(outer, with: .color(line.opacity(0.35)), lineWidth: 0.6)
             var inner = Path()
-            inner.move(to: p(44.5 + shift, cy - smirk * 0.4))
-            inner.addQuadCurve(to: p(56 + shift, cy - smirk * 0.9), control: p(mid, cy - 0.4))
-            inner.addQuadCurve(to: p(44.5 + shift, cy - smirk * 0.4), control: p(mid, cy + open * 5.2))
-            ctx.fill(inner, with: .color(Color(red: 0.12, green: 0.02, blue: 0.06)))
-        } else {
-            var line = Path()
-            line.move(to: left)
-            line.addQuadCurve(to: right, control: p(mid, cy + 0.6))
-            ctx.stroke(line, with: .color(Color(red: 0.35, green: 0.05, blue: 0.16)), lineWidth: 0.6 * u)
+            inner.move(to: pt(-5, 3))
+            inner.addQuadCurve(to: pt(3.5, -15), control: pt(-3, -8))
+            inner.addQuadCurve(to: pt(7, 3), control: pt(8, -6))
+            inner.closeSubpath()
+            ctx.fill(inner, with: .linearGradient(Gradient(colors: [earInner, Color.white]), startPoint: pt(3, -14), endPoint: pt(1, 3)))
+            // Fell-Büschel
+            for k in 0..<3 {
+                var tuft = Path()
+                tuft.move(to: pt(-2 + CGFloat(k) * 2.8, 3))
+                tuft.addLine(to: pt(-0.5 + CGFloat(k) * 2.2, -4 - CGFloat(k % 2) * 2))
+                ctx.stroke(tuft, with: .color(.white), style: StrokeStyle(lineWidth: 0.8, lineCap: .round))
+            }
         }
-        // Glanz auf der Unterlippe
-        var gloss = Path()
-        gloss.move(to: p(mid - 2, cy + 1.6 + open * 3.2))
-        gloss.addQuadCurve(to: p(mid + 2.5, cy + 1.4 + open * 3.2), control: p(mid, cy + 2.2 + open * 3.2))
-        ctx.stroke(gloss, with: .color(.white.opacity(0.7)), style: StrokeStyle(lineWidth: 0.6 * u, lineCap: .round))
+    }
+
+    private var facePath: Path {
+        var f = Path()
+        f.move(to: CGPoint(x: 28, y: 38))
+        f.addCurve(to: CGPoint(x: 50, y: 72), control1: CGPoint(x: 28, y: 56), control2: CGPoint(x: 39, y: 70))
+        f.addCurve(to: CGPoint(x: 72, y: 38), control1: CGPoint(x: 61, y: 70), control2: CGPoint(x: 72, y: 56))
+        f.addCurve(to: CGPoint(x: 28, y: 38), control1: CGPoint(x: 72, y: 18), control2: CGPoint(x: 28, y: 18))
+        f.closeSubpath()
+        return f
+    }
+
+    private func drawFace(_ ctx: GraphicsContext) {
+        ctx.fill(facePath, with: .linearGradient(Gradient(colors: [skinShade, skin, skin]),
+                                                 startPoint: CGPoint(x: 50, y: 30), endPoint: CGPoint(x: 50, y: 72)))
+        ctx.stroke(facePath, with: .color(line.opacity(0.35)), lineWidth: 0.6)
+        // Wangenröte
+        let extra = state == .listening ? 0.1 : winking * 0.2
+        for cx in [CGFloat(35.5), 64.5] {
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - 5, y: 56, width: 10, height: 5)),
+                     with: .radialGradient(Gradient(colors: [blush.opacity(0.55 + extra), blush.opacity(0)]),
+                                           center: CGPoint(x: cx, y: 58.5), startRadius: 0, endRadius: 5))
+            for k in 0..<3 {
+                var l = Path()
+                let x = cx - 2.6 + CGFloat(k) * 2
+                l.move(to: CGPoint(x: x + 0.8, y: 57)); l.addLine(to: CGPoint(x: x - 0.2, y: 59.4))
+                ctx.stroke(l, with: .color(blush.opacity(0.7)), style: StrokeStyle(lineWidth: 0.45, lineCap: .round))
+            }
+        }
+        // Nase
+        ctx.fill(Path(ellipseIn: CGRect(x: 49.6, y: 58.6, width: 0.9, height: 0.7)), with: .color(skinShade.opacity(0.9)))
+    }
+
+    private func drawEyes(_ ctx: GraphicsContext) {
+        let open = eyeOpen
+        for (cx, o, side) in [(CGFloat(39.5), open.0, CGFloat(-1)), (CGFloat(60.5), open.1, CGFloat(1))] {
+            let cy: CGFloat = 50
+            // Augenbraue (dünn, haarfarben)
+            let browUp: CGFloat = state == .listening ? 1.6 : (state == .thinking ? (side < 0 ? 1.5 : -0.3) : 0)
+            var brow = Path()
+            brow.move(to: CGPoint(x: cx - 4.5 * side, y: 41.5 - browUp))
+            brow.addQuadCurve(to: CGPoint(x: cx + 4.8 * side, y: 41 - browUp), control: CGPoint(x: cx, y: 39.5 - browUp))
+            ctx.stroke(brow, with: .color(hairDark), style: StrokeStyle(lineWidth: 0.8, lineCap: .round))
+
+            if o < 0.15 {
+                // geschlossen: Bogen nach unten (schläft/blinzelt) bzw. „^“ beim Zwinkern
+                var c = Path()
+                if winking > 0.5 && side > 0 {
+                    c.move(to: CGPoint(x: cx - 4.5, y: cy + 1.5)); c.addQuadCurve(to: CGPoint(x: cx + 4.5, y: cy + 1.5), control: CGPoint(x: cx, y: cy - 4))
+                } else {
+                    c.move(to: CGPoint(x: cx - 4.5, y: cy)); c.addQuadCurve(to: CGPoint(x: cx + 4.5, y: cy), control: CGPoint(x: cx, y: cy + 3.5))
+                }
+                ctx.stroke(c, with: .color(line), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                continue
+            }
+            let w: CGFloat = 4.8, h: CGFloat = 5.8 * o
+            let eyeRect = CGRect(x: cx - w, y: cy - h, width: 2 * w, height: 2 * h)
+            let eye = Path(roundedRect: eyeRect, cornerSize: CGSize(width: w * 0.9, height: h * 0.9))
+            ctx.fill(eye, with: .color(.white))
+            var inner = ctx
+            inner.clip(to: eye)
+            let g = gaze
+            let ic = CGPoint(x: cx + g.x * 1.4, y: cy + 0.6 + g.y * 1.3)
+            let iris = CGRect(x: ic.x - 4, y: ic.y - 5, width: 8, height: 10)
+            inner.fill(Path(ellipseIn: iris), with: .linearGradient(Gradient(colors: [irisTop, irisBottom]),
+                                                                     startPoint: CGPoint(x: ic.x, y: iris.minY), endPoint: CGPoint(x: ic.x, y: iris.maxY)))
+            inner.fill(Path(ellipseIn: CGRect(x: ic.x - 2, y: ic.y - 2.6, width: 4, height: 5.2)), with: .color(Color(red: 0.08, green: 0.10, blue: 0.32)))
+            // Glanzlichter
+            inner.fill(Path(ellipseIn: CGRect(x: ic.x - 3.2, y: ic.y - 4.2, width: 3.6, height: 3.6)), with: .color(.white))
+            inner.fill(Path(ellipseIn: CGRect(x: ic.x + 1.2, y: ic.y + 1.6, width: 1.6, height: 1.6)), with: .color(.white.opacity(0.9)))
+            // Oberes Lid (dicker Wimpernstrich mit kleinem Schwung außen)
+            var lid = Path()
+            lid.move(to: CGPoint(x: cx - (w + 0.6) * side, y: cy - h * 0.35))
+            lid.addQuadCurve(to: CGPoint(x: cx + (w + 0.4) * side, y: cy - h * 0.55), control: CGPoint(x: cx, y: cy - h - 1.6))
+            lid.addLine(to: CGPoint(x: cx + (w + 2.2) * side, y: cy - h * 0.75 - 0.8))
+            ctx.stroke(lid, with: .color(line), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+            // unteres Lid (fein)
+            var low = Path()
+            low.move(to: CGPoint(x: cx - 2.5 * side, y: cy + h + 0.2)); low.addLine(to: CGPoint(x: cx + 2.8 * side, y: cy + h - 0.3))
+            ctx.stroke(low, with: .color(line.opacity(0.5)), style: StrokeStyle(lineWidth: 0.5, lineCap: .round))
+        }
+    }
+
+    private func drawMouth(_ ctx: GraphicsContext) {
+        let c = CGPoint(x: 50, y: 64)
+        let fang = { (x: CGFloat, y: CGFloat) -> Path in
+            var f = Path(); f.move(to: CGPoint(x: x - 0.9, y: y)); f.addLine(to: CGPoint(x: x + 0.9, y: y)); f.addLine(to: CGPoint(x: x, y: y + 1.6)); f.closeSubpath(); return f
+        }
+        switch state {
+        case .speaking:
+            let h = 1.2 + mouthOpen * 4.2
+            var m = Path()
+            m.move(to: CGPoint(x: c.x - 3.6, y: c.y - 0.6))
+            m.addQuadCurve(to: CGPoint(x: c.x + 3.6, y: c.y - 0.6), control: CGPoint(x: c.x, y: c.y))
+            m.addQuadCurve(to: CGPoint(x: c.x - 3.6, y: c.y - 0.6), control: CGPoint(x: c.x, y: c.y + h * 1.6))
+            m.closeSubpath()
+            ctx.fill(m, with: .color(mouthInner))
+            var tg = ctx; tg.clip(to: m)
+            tg.fill(Path(ellipseIn: CGRect(x: c.x - 2.6, y: c.y + h * 0.7, width: 5.2, height: 4)), with: .color(tongue))
+            ctx.stroke(m, with: .color(line), style: StrokeStyle(lineWidth: 0.7, lineJoin: .round))
+            ctx.fill(fang(c.x - 1.9, c.y - 0.4), with: .color(.white))
+        case .listening:
+            ctx.fill(Path(ellipseIn: CGRect(x: c.x - 1.4, y: c.y - 1, width: 2.8, height: 2.6)), with: .color(mouthInner))
+            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - 1.4, y: c.y - 1, width: 2.8, height: 2.6)), with: .color(line), lineWidth: 0.6)
+        case .thinking:
+            var m = Path()
+            m.move(to: CGPoint(x: c.x - 2.4, y: c.y)); m.addQuadCurve(to: CGPoint(x: c.x, y: c.y), control: CGPoint(x: c.x - 1.2, y: c.y - 1))
+            m.addQuadCurve(to: CGPoint(x: c.x + 2.6, y: c.y - 0.4), control: CGPoint(x: c.x + 1.3, y: c.y + 1))
+            ctx.stroke(m, with: .color(line), style: StrokeStyle(lineWidth: 0.8, lineCap: .round))
+        default:
+            // Katzenmund „ω“ mit Eckzahn
+            let open = state == .waiting ? 1 + winking * 0.4 : 0.7
+            var m = Path()
+            m.move(to: CGPoint(x: c.x - 3.6 * open, y: c.y - 1))
+            m.addQuadCurve(to: CGPoint(x: c.x, y: c.y - 0.6), control: CGPoint(x: c.x - 1.8 * open, y: c.y + 1.8))
+            m.addQuadCurve(to: CGPoint(x: c.x + 3.6 * open, y: c.y - 1), control: CGPoint(x: c.x + 1.8 * open, y: c.y + 1.8))
+            ctx.stroke(m, with: .color(line), style: StrokeStyle(lineWidth: 0.8, lineCap: .round, lineJoin: .round))
+            if state == .waiting { ctx.fill(fang(c.x - 1.6, c.y + 0.25), with: .color(.white)) }
+        }
+    }
+
+    private func drawBangs(_ ctx: GraphicsContext, sway: CGFloat) {
+        // Seitensträhnen neben dem Gesicht
+        for side in [CGFloat(-1), 1] {
+            var lock = Path()
+            let x0 = 50 + 22 * side
+            lock.move(to: CGPoint(x: x0 - 2 * side, y: 30))
+            lock.addCurve(to: CGPoint(x: x0 + 1 * side + sway * 0.6, y: 76), control1: CGPoint(x: x0 + 4 * side, y: 46), control2: CGPoint(x: x0 + 3 * side, y: 64))
+            lock.addCurve(to: CGPoint(x: x0 - 4 * side, y: 40), control1: CGPoint(x: x0 - 2 * side, y: 64), control2: CGPoint(x: x0 - 3 * side, y: 50))
+            lock.closeSubpath()
+            ctx.fill(lock, with: .linearGradient(Gradient(colors: [hair, hairDark]), startPoint: CGPoint(x: x0, y: 30), endPoint: CGPoint(x: x0, y: 76)))
+        }
+        // Pony mit Zacken
+        var b = Path()
+        b.move(to: CGPoint(x: 25, y: 44))
+        b.addCurve(to: CGPoint(x: 50, y: 13), control1: CGPoint(x: 22, y: 24), control2: CGPoint(x: 34, y: 13))
+        b.addCurve(to: CGPoint(x: 75, y: 44), control1: CGPoint(x: 66, y: 13), control2: CGPoint(x: 78, y: 24))
+        let tips: [(CGFloat, CGFloat)] = [(70, 33), (66, 42), (61, 31), (56, 41), (51, 30), (45, 40), (40, 31), (34, 42), (30, 33)]
+        var prev = CGPoint(x: 75, y: 44)
+        for (i, (x, y)) in tips.enumerated() {
+            let pt = CGPoint(x: x, y: y)
+            let ctrl = CGPoint(x: (prev.x + pt.x) / 2 + (i % 2 == 0 ? 1.5 : -0.5), y: (prev.y + pt.y) / 2 - 1)
+            b.addQuadCurve(to: pt, control: ctrl)
+            prev = pt
+        }
+        b.addQuadCurve(to: CGPoint(x: 25, y: 44), control: CGPoint(x: 26, y: 38))
+        b.closeSubpath()
+        ctx.fill(b, with: .linearGradient(Gradient(colors: [hairLight, hair]), startPoint: CGPoint(x: 50, y: 14), endPoint: CGPoint(x: 50, y: 42)))
+        ctx.stroke(b, with: .color(hairDark.opacity(0.5)), lineWidth: 0.5)
+        // Glanzring
+        var ring = Path()
+        ring.move(to: CGPoint(x: 33, y: 24)); ring.addQuadCurve(to: CGPoint(x: 67, y: 24), control: CGPoint(x: 50, y: 17))
+        ctx.stroke(ring, with: .color(.white.opacity(0.75)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [5, 2.5]))
+        // Haarspange (kleines Dreieck) rechts
+        var clip = Path()
+        clip.move(to: CGPoint(x: 64, y: 27)); clip.addLine(to: CGPoint(x: 70, y: 25)); clip.addLine(to: CGPoint(x: 68, y: 31)); clip.closeSubpath()
+        ctx.fill(clip, with: .color(Color(red: 0.16, green: 0.16, blue: 0.24)))
+        ctx.fill(Path(ellipseIn: CGRect(x: 66.6, y: 26.8, width: 1.4, height: 1.4)), with: .color(irisBottom))
+    }
+
+    private func drawExtras(_ ctx: GraphicsContext) {
+        switch state {
+        case .thinking:
+            // Gedankenpunkte
+            for k in 0..<3 {
+                let on = Int(t * 3) % 4 > k
+                ctx.fill(Path(ellipseIn: CGRect(x: 80 + CGFloat(k) * 4.5, y: 14 - CGFloat(k) * 3, width: 3, height: 3)),
+                         with: .color(.white.opacity(on ? 0.95 : 0.3)))
+            }
+        case .off:
+            for k in 0..<2 {
+                let f = CGFloat((t * 0.4 + Double(k) * 0.5).truncatingRemainder(dividingBy: 1))
+                var z = ctx
+                z.opacity = Double(1 - f)
+                z.draw(Text("z").font(.system(size: 9 + CGFloat(k) * 3, weight: .bold, design: .rounded)).foregroundStyle(hairLight),
+                       at: CGPoint(x: 80 + f * 6, y: 22 - f * 14 - CGFloat(k) * 4))
+            }
+        case .listening:
+            // kleine Notenwellen am Ohr
+            for k in 0..<2 {
+                let f = CGFloat((t * 1.2 + Double(k) * 0.5).truncatingRemainder(dividingBy: 1))
+                var w = Path()
+                w.addArc(center: CGPoint(x: 78, y: 18), radius: 4 + f * 10, startAngle: .degrees(-60), endAngle: .degrees(10), clockwise: false)
+                ctx.stroke(w, with: .color(.white.opacity(0.8 * Double(1 - f))), lineWidth: 1)
+            }
+        default: break
+        }
     }
 }
-
 
 /// Avatar in allen Zuständen als Bild (Pavi --render-avatar bild.png).
 @MainActor func renderAvatarPreview(to path: String) {
