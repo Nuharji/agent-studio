@@ -282,6 +282,27 @@ func feed(_ e: GestureEngine, _ f: (Int) -> HandFrame?, from start: Int = 0, cou
     #expect(CommandParser.parse("Kamera aus") == .gestures(false))   // bloße Kamera an/aus = Gesten
 }
 
+@Test func commandAfterWakeWordAndPause() {
+    // So kommt es bei „Hey Pavi … (Pause) … wie spät ist es“ von der Erkennung:
+    let w = WakeWordMatcher()
+    var acc = TranscriptAccumulator()
+    for part in ["Hey", "Hey Pavi", "Hey Pavi."] { acc.update(part) }
+    #expect(w.command(in: acc.text) == "")
+    for part in ["Wie", "Wie spät", "Wie spät ist es"] { acc.update(part) }   // neuer Abschnitt ohne Weckwort
+    #expect(w.command(in: acc.text) == "wie spät ist es")
+}
+
+@Test func accumulatorKeepsRevisionsInOneSegment() {
+    var acc = TranscriptAccumulator()
+    for part in ["Öffne", "Öffne Sa", "Öffne Safari", "Öffne Safari und such"] { acc.update(part) }
+    #expect(acc.text == "Öffne Safari und such")
+    acc.commitSegment()                 // Erkennung wurde neu gestartet
+    acc.update("nach Pizza")
+    #expect(acc.text == "Öffne Safari und such nach Pizza")
+    acc.reset()
+    #expect(acc.text == "")
+}
+
 @Test func parsesClaudeStream() {
     #expect(ClaudeStreamParser.parse(line: #"{"type":"system","subtype":"init","session_id":"abc"}"#) == [.sessionStarted(id: "abc")])
     #expect(ClaudeStreamParser.parse(line: #"{"type":"assistant","message":{"content":[{"type":"text","text":"Ich öffne Safari."},{"type":"tool_use","name":"Bash"}]}}"#)

@@ -317,3 +317,52 @@ public enum SpeechText {
         return out.filter { !$0.isEmpty }
     }
 }
+
+// MARK: - Transkript über Pausen hinweg
+
+/// Apples Spracherkennung beginnt nach einer Sprechpause oft einen neuen Abschnitt: Das Transkript
+/// enthält dann nur noch das neu Gesagte. Dieser Baustein setzt die Abschnitte wieder zusammen.
+public struct TranscriptAccumulator: Sendable {
+    private var committed = ""
+    private var current = ""
+
+    public init() {}
+
+    /// Neues (Teil-)Ergebnis der Erkennung.
+    public mutating func update(_ text: String) {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        if !current.isEmpty && !t.isEmpty && !Self.continues(current, with: t) {
+            committed = Self.join(committed, current)
+        }
+        current = t
+    }
+
+    /// Die laufende Erkennung ist beendet; das nächste Ergebnis beginnt sicher einen neuen Abschnitt.
+    public mutating func commitSegment() {
+        committed = Self.join(committed, current)
+        current = ""
+    }
+
+    public mutating func reset() {
+        committed = ""
+        current = ""
+    }
+
+    public var text: String { Self.join(committed, current) }
+
+    /// Ist `next` eine Fortsetzung/Korrektur von `previous` (gleicher Abschnitt)?
+    static func continues(_ previous: String, with next: String) -> Bool {
+        let a = Array(WakeWordMatcher.normalize(previous))
+        let b = Array(WakeWordMatcher.normalize(next))
+        var common = 0
+        while common < min(a.count, b.count) && a[common] == b[common] { common += 1 }
+        // Gleicher Anfang → derselbe Abschnitt (die Erkennung korrigiert meist nur das Ende).
+        return common >= min(3, a.count, b.count)
+    }
+
+    private static func join(_ a: String, _ b: String) -> String {
+        if a.isEmpty { return b }
+        if b.isEmpty { return a }
+        return a + " " + b
+    }
+}

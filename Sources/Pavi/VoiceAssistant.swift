@@ -45,6 +45,8 @@ final class VoiceAssistant: ObservableObject {
     private var wakeEnabled = false
     private var authorized = false
     private var commandText = ""
+    /// Setzt die Abschnitte der Erkennung über Sprechpausen hinweg zusammen.
+    private var heardSoFar = TranscriptAccumulator()
     private var listenStart = Date()
     private var lastChange = Date()
     private var tick: Timer?
@@ -120,6 +122,7 @@ final class VoiceAssistant: ObservableObject {
         }
         do {
             try listener.start()
+            heardSoFar.reset()
             state = .waiting
             errorMessage = nil
             // Lange Erkennungen regelmäßig neu starten (Zeitlimits, wachsendes Transkript).
@@ -147,6 +150,7 @@ final class VoiceAssistant: ObservableObject {
         if direct || !listener.isRunning {
             do {
                 try listener.start()
+                heardSoFar.reset()
                 mode = .command(direct: true)
             } catch {
                 errorMessage = error.localizedDescription
@@ -161,7 +165,9 @@ final class VoiceAssistant: ObservableObject {
         tick = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in self?.checkSilence() }
     }
 
-    private func heard(_ text: String) {
+    private func heard(_ latest: String) {
+        heardSoFar.update(latest)
+        let text = heardSoFar.text
         switch mode {
         case .wake:
             heardWhileWaiting = String(text.suffix(80))
@@ -205,7 +211,16 @@ final class VoiceAssistant: ObservableObject {
                 self.goIdle()
             }
         case .command:
-            if commandText.trimmingCharacters(in: .whitespaces).isEmpty { goIdle() } else { finishCommand() }
+            let hasText = !commandText.trimmingCharacters(in: .whitespaces).isEmpty
+            if hasText {
+                finishCommand()
+            } else if Date().timeIntervalSince(listenStart) < 7 {
+                // Erkennung hat in der Pause nach „Hey Pavi“ aufgehört → weiter zuhören, Bisheriges behalten.
+                heardSoFar.commitSegment()
+                do { try listener.start() } catch { goIdle() }
+            } else {
+                goIdle()
+            }
         }
     }
 

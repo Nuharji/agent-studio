@@ -3,19 +3,23 @@ import PaviCore
 import Speech
 
 /// Kontinuierliche deutsche Spracherkennung vom Mikrofon.
+/// Das Mikrofon läuft durchgehend; neu gestartet wird nur die Erkennung – so geht beim Neustart kein Wort verloren.
 final class SpeechListener {
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "de-DE"))
     private let audioEngine = AVAudioEngine()
-    private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var generation = 0
 
-    /// Gesamttranskript der laufenden Erkennung (Main-Thread).
+    /// Die Anfrage, an die das Mikrofon gerade Audio liefert (wird vom Audio-Thread gelesen).
+    private let lock = NSLock()
+    private var liveRequest: SFSpeechAudioBufferRecognitionRequest?
+
+    /// Transkript der laufenden Erkennung (Main-Thread).
     var onText: ((String) -> Void)?
-    /// Erkennung ist beendet (Fehler, Ende oder Zeitlimit) (Main-Thread).
+    /// Erkennung ist beendet (Fehler, Ende oder Zeitlimit); das Mikrofon läuft weiter (Main-Thread).
     var onEnded: ((Error?) -> Void)?
 
-    private(set) var isRunning = false
+    var isRunning: Bool { task != nil }
     /// Wörter, die die Erkennung bevorzugen soll (Weckwörter).
     var contextualStrings: [String] = []
 
@@ -29,9 +33,11 @@ final class SpeechListener {
         }
     }
 
+    /// Startet (oder startet neu) die Erkennung mit leerem Transkript.
     func start() throws {
-        stop()
         guard let recognizer, recognizer.isAvailable else { throw ListenerError.unavailable }
+        try startAudioIfNeeded()
+        endTask()
         generation += 1
         let gen = generation
 
@@ -42,21 +48,7 @@ final class SpeechListener {
         if recognizer.supportsOnDeviceRecognition {
             req.requiresOnDeviceRecognition = true
         }
-        request = req
-
-        let input = audioEngine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw ListenerError.noMicrophone }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-            req.append(buffer)
-        }
-        audioEngine.prepare()
-        do {
-            try audioEngine.start()
-        } catch {
-            input.removeTap(onBus: 0)
-            throw error
-        }
+        lock.lock(); liveRequest = req; lock.unlock()
 
         task = recognizer.recognitionTask(with: req) { [weak self] result, error in
             let text = result?.bestTranscription.formattedString
@@ -65,23 +57,52 @@ final class SpeechListener {
                 guard let self, gen == self.generation else { return }
                 if let text { self.onText?(text) }
                 if ended {
-                    self.stop()
+                    self.endTask()
                     self.onEnded?(error)
                 }
             }
         }
-        isRunning = true
     }
 
-    func stop() {
+    private func startAudioIfNeeded() throws {
+        guard !audioEngine.isRunning else { return }
+        let input = audioEngine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw ListenerError.noMicrophone }
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            guard let self else { return }
+            self.lock.lock()
+            let req = self.liveRequest
+            self.lock.unlock()
+            req?.append(buffer)
+        }
+        audioEngine.prepare()
+        do {
+            try audioEngine.start()
+        } catch {
+            input.removeTap(onBus: 0)
+            throw error
+        }
+    }
+
+    /// Beendet nur die Erkennung, das Mikrofon bleibt an.
+    private func endTask() {
         generation += 1
+        lock.lock()
+        let req = liveRequest
+        liveRequest = nil
+        lock.unlock()
         task?.cancel()
         task = nil
-        request?.endAudio()
-        request = nil
+        req?.endAudio()
+    }
+
+    /// Erkennung und Mikrofon aus.
+    func stop() {
+        endTask()
         if audioEngine.isRunning { audioEngine.stop() }
         audioEngine.inputNode.removeTap(onBus: 0)
-        isRunning = false
     }
 }
 
