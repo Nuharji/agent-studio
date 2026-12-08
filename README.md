@@ -87,6 +87,14 @@ Die Gesten laufen dabei weiter, und es bleibt eine kleine Leiste mit der erkannt
 
 **Feintuning** findest du unter *Einstellungen → Gesten*: Zeigertempo, Glättung, Klick-Empfindlichkeit und Scrolltempo. Mit *Messwerte anzeigen* erscheinen im Kamerafenster die Rohwerte der Erkennung. Die Schwellwerte stehen in [`HandGeometry.swift`](Sources/PaviCore/HandGeometry.swift) (`PoseThresholds`).
 
+**So bleibt die Erkennung ruhig:**
+- Pavi nimmt das volle 4:3-Kamerabild (1760×1328) mit fest eingestellten 30 Bildern/s. Dadurch bleibt die Hand auch weiter oben und unten im Bild.
+- Jedes Fingergelenk wird leicht geglättet. Unsichere Gelenke zählen dabei weniger ([`HandSmoother.swift`](Sources/PaviCore/HandSmoother.swift)).
+- Ist ein Gelenk kurz verdeckt, ergänzt Pavi es aus dem letzten Bild. Fehlt die Hand nur für ein Bild, wird sie überbrückt.
+- Die Handgröße wird auch aus der Handbreite geschätzt. So werden Klicks auch dann erkannt, wenn die Hand zur Kamera gekippt ist.
+
+Gutes Licht von vorn hilft am meisten. Bei wenig Licht liefert die Kamera weniger Bilder pro Sekunde und unschärfere Finger.
+
 ## Sprachassistent
 
 - **Aktivieren:** „**Hey Pavi**“ oder „**Hey Claude**“ sagen (auch „Hallo …“ oder „Okay …“), die 🤙-Geste machen oder **⌃⌥ Leertaste** drücken.
@@ -192,6 +200,12 @@ testet die Kette Claude → Sprachausgabe ganz ohne Mikrofon.
 
 rendert das HUD mit Beispieldaten als Bild.
 
+```bash
+open -n -W ~/Applications/Pavi.app --args --track-test 10 ~/Desktop/tracking.txt
+```
+
+misst 10 Sekunden lang die Kamera und die Handerkennung, während du die Hand ruhig vor die Kamera hältst. Gemessen werden Bildrate, Vision-Zeit, Erkennungsquote, Konfidenz sowie das Zittern roh und geglättet. Mit `open -n` läuft der Test mit Pavis eigener Kamera-Berechtigung.
+
 - **Zeiger bewegt sich nicht, obwohl die Hand erkannt wird:** Die Bedienungshilfen-Berechtigung fehlt. Nach einem Neubauen musst du sie neu erteilen (siehe oben).
 - **Weckwort wird nicht erkannt:** Unter *Systemeinstellungen → Tastatur → Diktat* muss Deutsch geladen sein. Alternativ trägst du eigene Weckwörter in den Einstellungen ein.
 - **Klicks lösen zu leicht oder zu schwer aus:** Passe den Regler *Klick-Empfindlichkeit* an.
@@ -211,6 +225,7 @@ Sources/PaviCore/     testbare Logik ohne Hardware
   HandGeometry.swift    Gelenke, Kennzahlen, Posen-Erkennung
   GestureEngine.swift   Zustandsmaschine: Posen → Maus/Scroll/Systemaktionen
   OneEuroFilter.swift   Glättung des Zeigers
+  HandSmoother.swift    Glättung der Fingergelenke, Überbrückung kurzer Aussetzer
   VoiceLogic.swift      Weckwort, lokale Befehle, Claude-Stream-Parser, Text fürs Vorlesen
 Sources/Pavi/         macOS-App
   HandTracker.swift     Kamera + Vision

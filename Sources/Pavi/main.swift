@@ -53,6 +53,69 @@ if let i = args.firstIndex(of: "--ask"), i + 1 < args.count {
     RunLoop.main.run()
 }
 
+if let i = args.firstIndex(of: "--track-test"), i + 2 < args.count {
+    // open -n Pavi.app --args --track-test 10 /pfad/bericht.txt [Analysebreite] → misst Kamera und Handerkennung.
+    let seconds = Double(args[i + 1]) ?? 10
+    let out = args[i + 2]
+    let tracker = HandTracker()
+    if i + 3 < args.count, let w = Int(args[i + 3]) { tracker.analysisWidth = w }
+    var frames = 0, hands = 0
+    var ms: [Double] = []
+    var conf: [Double] = []
+    var steps: [Double] = []
+    var smoothSteps: [Double] = []
+    var lastPalm: CGPoint?
+    var lastSmooth: CGPoint?
+    let smoother = HandSmoother()
+    var bridged = 0
+    var firstT: Double?, lastT = 0.0
+    tracker.onFrame = { frame, _, t in
+        frames += 1
+        if firstT == nil { firstT = t }
+        lastT = t
+        ms.append(tracker.lastVisionMs)
+        let sm = smoother.update(frame, t: t)
+        if frame == nil && sm != nil { bridged += 1 }
+        if let s = sm.flatMap(HandMetrics.init) {
+            if let p = lastSmooth { smoothSteps.append(hypot(s.palm.x - p.x, s.palm.y - p.y) * 1000) }
+            lastSmooth = s.palm
+        } else {
+            lastSmooth = nil
+        }
+        if let f = frame, let m = HandMetrics(f) {
+            hands += 1
+            conf.append(Double(tracker.lastConfidence))
+            if let p = lastPalm { steps.append(hypot(m.palm.x - p.x, m.palm.y - p.y) * 1000) }
+            lastPalm = m.palm
+        } else {
+            lastPalm = nil
+        }
+    }
+    tracker.start { error in if let error { try? "Fehler: \(error)".write(toFile: out, atomically: true, encoding: .utf8); exit(1) } }
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+        tracker.queue.sync {
+            func avg(_ a: [Double]) -> Double { a.isEmpty ? 0 : a.reduce(0, +) / Double(a.count) }
+            func pct(_ a: [Double], _ p: Double) -> Double { a.isEmpty ? 0 : a.sorted()[min(a.count - 1, Int(Double(a.count) * p))] }
+            let dur = max(lastT - (firstT ?? lastT), 0.001)
+            let ct = tracker.cameraTimes
+            let camFps = ct.count > 1 ? Double(ct.count - 1) / max(ct.last! - ct.first!, 0.001) : 0
+            let report = """
+            Format:        \(tracker.activeFormat), Bilder \(tracker.bufferSize)
+            Bilder:        \(frames) in \(String(format: "%.1f", dur)) s → \(String(format: "%.1f", Double(frames) / dur)) fps
+            Kamera:        \(String(format: "%.1f", camFps)) fps geliefert, \(tracker.droppedFrames) verworfen
+            Vision:        Ø \(String(format: "%.1f", avg(ms))) ms, 95 % \(String(format: "%.1f", pct(ms, 0.95))) ms
+            Hand erkannt:  \(hands) von \(frames) Bildern (\(frames > 0 ? 100 * hands / frames : 0) %)
+            Konfidenz:     Ø \(String(format: "%.2f", avg(conf)))
+            Handbewegung:  Median \(String(format: "%.1f", pct(steps, 0.5))) ‰ pro Bild roh, \(String(format: "%.1f", pct(smoothSteps, 0.5))) ‰ geglättet (Zittern, wenn die Hand stillhält)
+            Überbrückt:    \(bridged) Bilder ohne Erkennung
+            """
+            try? report.write(toFile: out, atomically: true, encoding: .utf8)
+        }
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+
 if let i = args.firstIndex(of: "--media"), i + 1 < args.count {
     // open -n Pavi.app --args --media pause|resume|next|previous → Medientaste testen (braucht Pavis Bedienungshilfen-Recht).
     let action: MediaAction? = ["pause": .pause, "resume": .resume, "next": .next, "previous": .previous][args[i + 1]]

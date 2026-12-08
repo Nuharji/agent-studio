@@ -22,6 +22,8 @@ final class GestureController: ObservableObject {
     let input = SystemInput()
     private let engine = GestureEngine()
     private let scissors = ScissorsDetector()
+    /// Glättet die Steuerhand und überbrückt kurze Erkennungsaussetzer (nur auf der Kamera-Queue).
+    private let smoother = HandSmoother()
     /// Nur auf der Kamera-Queue.
     private var scissorsEnabled = false
     private var thresholds = PoseThresholds()
@@ -47,7 +49,8 @@ final class GestureController: ObservableObject {
     }
 
     /// Läuft auf der Kamera-Queue.
-    private func handle(_ frame: HandFrame?, hands: [HandFrame], t: Double) {
+    private func handle(_ rawFrame: HandFrame?, hands: [HandFrame], t: Double) {
+        let frame = smoother.update(rawFrame, t: t)
         let s: GestureStatus
         var fired = false
         if measureOnly {
@@ -81,7 +84,7 @@ final class GestureController: ObservableObject {
         lastPublish = t
         lastHadHand = hasHand
         let pts = frame?.points ?? [:]
-        let other = hands.count > 1 ? (hands.first { $0.points != pts }?.points ?? [:]) : [:]
+        let other = hands.count > 1 ? (hands.first { $0.points != rawFrame?.points }?.points ?? [:]) : [:]
         DispatchQueue.main.async {
             self.status = s
             self.points = pts

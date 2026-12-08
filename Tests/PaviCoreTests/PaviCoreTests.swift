@@ -617,3 +617,70 @@ func runScissors(_ d: ScissorsDetector, _ steps: [([HandFrame], Int)], start: Do
     #expect(CommandParser.parse("Kamerabild ausblenden") == .preview(false))
     #expect(CommandParser.parse("Gesten aus") == .gestures(false))
 }
+
+// MARK: - Glättung der Handerkennung
+
+@Test func smootherCalmsJitterButFollowsMovement() {
+    let s = HandSmoother()
+    var t = 0.0
+    // Ruhende Hand mit ±0.004 Zittern: geglättet deutlich ruhiger.
+    var rawSteps: CGFloat = 0, smoothSteps: CGFloat = 0
+    var prev: CGPoint?
+    for i in 0..<60 {
+        let jitter: CGFloat = i % 2 == 0 ? 0.004 : -0.004
+        let out = s.update(makeHand(offset: CGPoint(x: jitter, y: 0)), t: t)!
+        if let prev { smoothSteps += abs(out[.indexTip]!.x - prev.x) }
+        rawSteps += 0.008
+        prev = out[.indexTip]
+        t += 1.0 / 25
+    }
+    #expect(smoothSteps < rawSteps * 0.6)
+    // Schnelle Bewegung: nach wenigen Bildern fast am Ziel (kaum Verzögerung).
+    var out: HandFrame?
+    for _ in 0..<5 {
+        out = s.update(makeHand(offset: CGPoint(x: 0.2, y: 0)), t: t)
+        t += 1.0 / 25
+    }
+    #expect(abs(out![.indexTip]!.x - (0.44 + 0.2)) < 0.02)
+}
+
+@Test func smootherBridgesShortDropouts() {
+    let s = HandSmoother()
+    _ = s.update(makeHand(), t: 0)
+    #expect(s.update(nil, t: 0.05) != nil)      // ein Bild fehlt → Hand bleibt
+    #expect(s.update(nil, t: 0.4) == nil)       // länger weg → wirklich weg
+    // Verdecktes Gelenk wird kurz ergänzt und wandert mit der Hand.
+    _ = s.update(makeHand(), t: 1)
+    var f = makeHand(offset: CGPoint(x: 0.01, y: 0))
+    f.points[.thumbTip] = nil
+    let out = s.update(f, t: 1.04)!
+    #expect(out[.thumbTip] != nil)
+    #expect(out[.thumbTip]!.x > 0.30)
+}
+
+@Test func smootherTrustsConfidentJointsMore() {
+    func step(_ conf: Float) -> CGFloat {
+        let s = HandSmoother()
+        _ = s.update(makeHand(), t: 0)
+        var f = makeHand(offset: CGPoint(x: 0.01, y: 0))
+        f.confidence = Dictionary(uniqueKeysWithValues: Joint.allCases.map { ($0, conf) })
+        return s.update(f, t: 0.04)![.indexTip]!.x - 0.44
+    }
+    #expect(step(0.15) < step(0.9))
+}
+
+@Test func smootherRestartsOnBigJump() {
+    let s = HandSmoother()
+    _ = s.update(makeHand(), t: 0)
+    let out = s.update(makeHand(offset: CGPoint(x: 0.4, y: 0)), t: 0.04)!
+    #expect(abs(out[.wrist]!.x - 0.9) < 0.001)   // andere Hand → sofort dort, nicht hinterhergezogen
+}
+
+@Test func pinchStillDetectedWhenHandTiltsForward() {
+    // Hand zur Kamera gekippt: Längen in y gestaucht, Breite gleich → Pinch muss trotzdem erkannt werden.
+    var f = makeHand(thumb: "pinchIndex")
+    for (j, p) in f.points { f.points[j] = CGPoint(x: p.x, y: 0.8 - (0.8 - p.y) * 0.5) }
+    #expect(pose(f) == .pinchIndex)
+    // Ungekippte Hand: Handgröße bleibt die Handlänge.
+    #expect(abs(HandMetrics(makeHand())!.handSize - makeHand().distance(.wrist, .middleMCP)!) < 0.0001)
+}

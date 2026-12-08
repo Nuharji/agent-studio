@@ -27,10 +27,13 @@ public struct HandFrame: Sendable {
     public var points: [Joint: CGPoint]
     /// Breite / Höhe des Kamerabilds, damit Abstände in x und y vergleichbar sind.
     public var aspect: CGFloat
+    /// Sicherheit der Erkennung je Gelenk (0…1); fehlt ein Eintrag, gilt das Gelenk als sicher.
+    public var confidence: [Joint: Float] = [:]
 
-    public init(points: [Joint: CGPoint], aspect: CGFloat) {
+    public init(points: [Joint: CGPoint], aspect: CGFloat, confidence: [Joint: Float] = [:]) {
         self.points = points
         self.aspect = aspect
+        self.confidence = confidence
     }
 
     public subscript(_ j: Joint) -> CGPoint? { points[j] }
@@ -48,7 +51,8 @@ public struct HandFrame: Sendable {
 public struct HandMetrics: Sendable, Equatable {
     /// Handflächenmitte (normiert, Nutzer-Sicht). Bleibt beim Pinchen stabil.
     public var palm: CGPoint
-    /// Handgröße: Abstand Handgelenk → Mittelfinger-Grundgelenk.
+    /// Handgröße: Abstand Handgelenk → Mittelfinger-Grundgelenk
+    /// (bzw. aus der Handbreite geschätzt, wenn die Hand zur Kamera gekippt ist).
     public var handSize: CGFloat
     /// Krümmung je Finger: Abstand(Handgelenk, Spitze) / Abstand(Handgelenk, Grundgelenk).
     /// Gestreckt ≈ 1.7–2.0, eingerollt ≈ 0.8–1.15.
@@ -71,7 +75,11 @@ public struct HandMetrics: Sendable, Equatable {
 
     public init?(_ f: HandFrame) {
         guard let wrist = f[.wrist], let iM = f[.indexMCP], let mM = f[.middleMCP], let lM = f[.littleMCP],
-              let size = f.distance(.wrist, .middleMCP), size > 0.01 else { return nil }
+              let length = f.distance(.wrist, .middleMCP) else { return nil }
+        // Kippt die Hand nach vorn, wird die Handlänge im Bild kürzer, die Breite (Zeige- ↔ kleiner Finger) kaum.
+        // Ohne Ausgleich würden Pinch-Abstände dann zu groß wirken und Klicks nicht erkannt.
+        let size = max(length, (f.distance(.indexMCP, .littleMCP) ?? 0) * 1.4)
+        guard size > 0.01 else { return nil }
         var reach: [Finger: CGFloat] = [:]
         for finger in Finger.allCases {
             // Fehlt die Spitze (z. B. verdeckt), nimm das nächstbeste Gelenk.
