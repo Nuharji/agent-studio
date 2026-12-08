@@ -14,7 +14,9 @@ struct PaviAvatar: View {
     var fixedTime: Double? = nil
 
     var body: some View {
-        if let fixedTime {
+        if AvatarImages.available {
+            ImageAvatar(state: state, fixedTime: fixedTime)
+        } else if let fixedTime {
             Canvas { ctx, size in AvatarPainter(state: state, t: fixedTime).draw(ctx, size: size) }
         } else {
             TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
@@ -22,6 +24,108 @@ struct PaviAvatar: View {
                     AvatarPainter(state: state, t: tl.date.timeIntervalSinceReferenceDate).draw(ctx, size: size)
                 }
             }
+        }
+    }
+}
+
+/// Bilder des Avatars (mit Draw Things erzeugt): normal, sprechend, Augen zu.
+enum AvatarImages {
+    static let idle = load("avatar-idle")
+    static let talk = load("avatar-talk")
+    static let blink = load("avatar-blink")
+    static var available: Bool { idle != nil }
+
+    private static func load(_ name: String) -> NSImage? {
+        Bundle.main.url(forResource: name, withExtension: "png").flatMap(NSImage.init(contentsOf:))
+    }
+}
+
+/// Bild-Avatar: wechselt zwischen den Bildern (Blinzeln, Mund) und legt Effekte je Zustand darüber.
+private struct ImageAvatar: View {
+    let state: VoiceState
+    let fixedTime: Double?
+
+    var body: some View {
+        if let fixedTime {
+            frame(t: fixedTime)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
+                frame(t: tl.date.timeIntervalSinceReferenceDate)
+            }
+        }
+    }
+
+    private func image(t: Double) -> NSImage? {
+        let blink = AvatarPainter.pulse(t, period: 4.3, width: 0.18) > 0.3
+        switch state {
+        case .off: return AvatarImages.blink ?? AvatarImages.idle
+        case .speaking:
+            let v = abs(sin(t * 9.0) * sin(t * 2.7 + 1))
+            if blink, let b = AvatarImages.blink { return b }
+            return v > 0.35 ? (AvatarImages.talk ?? AvatarImages.idle) : AvatarImages.idle
+        default:
+            return blink ? (AvatarImages.blink ?? AvatarImages.idle) : AvatarImages.idle
+        }
+    }
+
+    @ViewBuilder private func frame(t: Double) -> some View {
+        let breath = 1 + 0.012 * sin(t * 1.6)
+        let tilt: Double = switch state {
+        case .thinking: 4 * sin(t * 1.3)
+        case .waiting: 1.5 * sin(t * 0.5)
+        default: 0
+        }
+        let ring: Double = switch state {
+        case .off: 0.25
+        case .listening: 0.75 + 0.25 * sin(t * 6)
+        case .speaking: 0.8
+        default: 0.55
+        }
+        GeometryReader { geo in
+            let d = min(geo.size.width, geo.size.height)
+            ZStack {
+                if let img = image(t: t) {
+                    Image(nsImage: img)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                        .frame(width: d, height: d)
+                        .scaleEffect(breath)
+                        .rotationEffect(.degrees(tilt))
+                        .clipShape(RoundedRectangle(cornerRadius: d * 0.22, style: .continuous))
+                        .saturation(state == .off ? 0.35 : 1)
+                        .opacity(state == .off ? 0.7 : 1)
+                }
+                RoundedRectangle(cornerRadius: d * 0.22, style: .continuous)
+                    .stroke(PaviTheme.accent.opacity(ring), lineWidth: max(1.5, d * 0.03))
+                    .shadow(color: PaviTheme.accent.opacity(ring * 0.8), radius: d * 0.08)
+                if state == .listening {
+                    // Wellen breiten sich vom Rand aus
+                    ForEach(0..<2, id: \.self) { k in
+                        let f = (t * 1.1 + Double(k) * 0.5).truncatingRemainder(dividingBy: 1)
+                        RoundedRectangle(cornerRadius: d * 0.22 * (1 + 0.35 * f), style: .continuous)
+                            .stroke(PaviTheme.accent.opacity(0.7 * (1 - f)), lineWidth: 1)
+                            .frame(width: d * (1 + 0.35 * f), height: d * (1 + 0.35 * f))
+                    }
+                }
+                if state == .thinking {
+                    HStack(spacing: d * 0.04) {
+                        ForEach(0..<3, id: \.self) { k in
+                            Circle().fill(.white.opacity(Int(t * 3) % 4 > k ? 0.95 : 0.3))
+                                .frame(width: d * 0.08, height: d * 0.08)
+                        }
+                    }
+                    .padding(d * 0.04)
+                    .background(Capsule().fill(Color.black.opacity(0.55)))
+                    .offset(x: d * 0.36, y: -d * 0.42)
+                }
+                if state == .off {
+                    Text("z z").font(.system(size: d * 0.2, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .offset(x: d * 0.4, y: -d * 0.4 - CGFloat(sin(t * 1.5)) * d * 0.03)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
     }
 }
@@ -377,7 +481,7 @@ private struct AvatarPainter {
 
 /// Avatar in allen Zuständen als Bild (Pavi --render-avatar bild.png).
 @MainActor func renderAvatarPreview(to path: String) {
-        let states: [(VoiceState, Double, String)] = [(.waiting, 1, "BEREIT"), (.waiting, 9.2, "ZWINKERN"), (.listening, 1, "ZUHÖREN"),
+        let states: [(VoiceState, Double, String)] = [(.waiting, 1, "BEREIT"), (.waiting, 4.39, "BLINZELN"), (.listening, 1, "ZUHÖREN"),
                                                        (.thinking, 0.55, "DENKEN"), (.speaking, 0.52, "SPRECHEN"), (.off, 1, "AUS")]
         let view = HStack(spacing: 18) {
             ForEach(Array(states.enumerated()), id: \.offset) { _, s in

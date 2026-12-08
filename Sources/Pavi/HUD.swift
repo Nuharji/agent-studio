@@ -328,7 +328,7 @@ struct HUDBody<Camera: View>: View {
                 }
             }
             if snap.showAvatar {
-                PaviAvatar(state: snap.voiceState).frame(width: 64, height: 64)
+                PaviAvatar(state: snap.voiceState).frame(width: 72, height: 72)
             } else {
                 CoreOrb(state: snap.voiceState).frame(width: 50, height: 50)
             }

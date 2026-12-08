@@ -73,14 +73,23 @@ Danach öffnet Pavi die Website, die du unter *Einstellungen → Gesten → ✌�
 
 **Gesten kalibrieren:** Jede Hand ist anders. Unter ✋-Menü → *Gesten kalibrieren …* (oder *Einstellungen → Gesten → Kalibrieren …*, oder „Hey Pavi, kalibrieren“) misst Pavi deine Hand in vier Haltungen: offene Hand, Faust, Klick-Geste und Telefon-Geste. Pro Haltung hast du drei Sekunden Zeit, dann kurz still halten. Danach siehst du live, welche Geste Pavi mit den neuen Werten erkennt, und kannst sie übernehmen. Während der Kalibrierung steuert Pavi die Maus nicht. „Kalibrierung zurücksetzen“ stellt die Standardwerte wieder her.
 
-**Pavis Gesicht:** Oben im HUD sitzt Pavis Avatar, ein Anime-Katzenmädchen mit hellblauen Haaren und Glöckchen-Halsband. Ohren zucken, sie blinzelt und atmet. Es reagiert auf den Assistenten:
-- **bereit:** Katzenmund mit Eckzahn, ab und zu ein Zwinkern
-- **zuhören:** Ohren gespitzt, Schallwellen am Ohr
-- **denken:** Blick nach oben, Gedankenpunkte
-- **sprechen:** der Mund bewegt sich
-- **aus:** schläft (Augen zu, „z“)
+**Pavis Gesicht:** Oben im HUD sitzt Pavis Avatar, ein Anime-Katzenmädchen. Das Bild wurde lokal mit **Draw Things** (Modell Z-Image Turbo) erzeugt. Es gibt drei Bilder: normal mit Katzenmund, sprechend und mit geschlossenen Augen. Pavi wechselt zwischen ihnen hin und her:
+- **immer:** blinzelt etwa alle 4 Sekunden und atmet leicht
+- **bereit:** neigt leicht den Kopf
+- **zuhören:** der Rahmen leuchtet, Wellen gehen nach außen
+- **denken:** wiegt den Kopf, eine Gedankenblase mit Punkten erscheint
+- **sprechen:** der Mund geht auf und zu
+- **aus:** schläft (Augen zu, gedimmt, „z z“)
 
-Statt des Gesichts kannst du den abstrakten Kern zeigen: *Einstellungen → Allgemein → Pavis Gesicht im HUD*. `Pavi --render-avatar bild.png` rendert alle Zustände groß als Bild.
+Die Bilder liegen in `Resources/Avatar/`, das Original in [`docs/avatar-original.png`](docs/avatar-original.png). Fehlen die Bilder, zeichnet Pavi einen einfachen Avatar selbst. Statt des Gesichts kannst du den abstrakten Kern zeigen: *Einstellungen → Allgemein → Pavis Gesicht im HUD*. `Pavi --render-avatar bild.png` rendert alle Zustände als Bild.
+
+**Neues Aussehen erzeugen:** In Draw Things unter *API Server* den HTTP-Server auf Port 7860 einschalten. Dann:
+
+```bash
+python3 scripts/avatar/dtgen.py neu.png 101 "anime style illustration, cute adult woman with fluffy cat ears, …"
+```
+
+Danach malt [`paint.swift`](scripts/avatar/paint.swift) mit `mouth-closed.json` bzw. `eyes-closed.json` den geschlossenen Mund und die geschlossenen Augen ins Bild. Die Koordinaten musst du dabei an das neue Bild anpassen. Das Inpainting von Draw Things übermalt über die API das ganze Bild, deshalb dieser Weg. Ein Bild dauert mit Z-Image Turbo etwa 8 Minuten.
 
 Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der erkannten Geste. Die Skelettfarbe zeigt den Modus: grün = Zeiger, gelb = Klick, cyan = Scrollen, orange = Pause, pink = Assistent.
 
@@ -250,7 +259,7 @@ Sources/Pavi/         macOS-App
   SpeechIO.swift        Spracherkennung + Sprachausgabe
   VoiceAssistant.swift  Ablauf des Assistenten, App-Suche
   ClaudeRunner.swift    claude -p im Hintergrund (stream-json, --resume)
-  Avatar.swift          Pavis animiertes Gesicht im HUD
+  Avatar.swift          Pavis Avatar im HUD (Bilder aus Resources/Avatar, sonst gezeichnet)
   HUD.swift, SettingsView.swift, Permissions.swift, AppDelegate.swift
 ```
 
