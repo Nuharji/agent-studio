@@ -29,6 +29,9 @@ final class AppSettings: ObservableObject {
     /// Pinch-Schwelle (relativ zur Handgröße).
     @Published var pinchThreshold: Double { didSet { d.set(pinchThreshold, forKey: "pinchThreshold") } }
     @Published var showDebug: Bool { didSet { d.set(showDebug, forKey: "showDebug") } }
+    /// Website für die ✌️✌️-Geste, z. B. „youtube.com“.
+    @Published var website: String { didSet { d.set(website, forKey: "website") } }
+    var websiteURL: URL? { WebsiteAddress.url(from: website) }
     /// Ergebnis der Gesten-Kalibrierung (0 = nicht kalibriert, Standardwerte).
     @Published var calibExtended: Double { didSet { d.set(calibExtended, forKey: "calibExtended") } }
     @Published var calibFolded: Double { didSet { d.set(calibFolded, forKey: "calibFolded") } }
@@ -99,6 +102,7 @@ final class AppSettings: ObservableObject {
         }
         pinchThreshold = dbl("pinchThreshold", 0.30)
         showDebug = bool("showDebug", false)
+        website = str("website", "")
         calibExtended = dbl("calibExtended", 0)
         calibFolded = dbl("calibFolded", 0)
         calibThumbOut = dbl("calibThumbOut", 0)

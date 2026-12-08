@@ -87,6 +87,23 @@ struct SettingsView: View {
                 Text("Misst deine Hand in vier Haltungen und stellt die Erkennung darauf ein. Auch per Sprache: „Hey Pavi, kalibrieren“.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("✌️✌️ Website-Geste") {
+                TextField("Website (z. B. youtube.com)", text: $settings.website)
+                HStack {
+                    if settings.website.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text("Trag eine Adresse ein, dann ist die Geste aktiv.").font(.caption).foregroundStyle(.secondary)
+                    } else if let url = settings.websiteURL {
+                        Text("Öffnet \(url.absoluteString)").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Das ist keine gültige Web-Adresse.").font(.caption).foregroundStyle(.red)
+                    }
+                    Spacer()
+                    Button("Testen") { if let url = settings.websiteURL { NSWorkspace.shared.open(url) } }
+                        .disabled(settings.websiteURL == nil)
+                }
+                Text("Beide Hände zu Scheren ✌️ formen, ineinanderschieben, auseinanderziehen und wieder ineinanderschieben.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Zeiger") {
                 slider("Zeigertempo", value: $settings.activeArea, in: 0.2...0.8, left: "schnell", right: "präzise")
                 slider("Glättung", value: $settings.smoothing, in: 0.2...3.0, left: "ruhig", right: "direkt")

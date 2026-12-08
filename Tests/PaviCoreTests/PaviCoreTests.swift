@@ -410,3 +410,65 @@ func zoomHand(_ k: CGFloat) -> HandFrame {
 @Test func cleansMarkdownForSpeech() {
     #expect(SpeechText.clean("## Titel\n- **fett** und `code`\n[Link](https://x.de)") == "Titel\nfett und code\nLink")
 }
+
+// MARK: - Zwei-Hand-Scheren
+
+/// Zwei Scheren-Hände; dx = horizontaler Abstand der Hände (Handgröße ≈ 0.2).
+func scissorsPair(dx: CGFloat, pose: String = "scissors") -> [HandFrame] {
+    func hand(_ x: CGFloat) -> HandFrame {
+        pose == "scissors" ? makeHand(ring: .folded, little: .folded, thumb: "in", offset: CGPoint(x: x, y: 0))
+                           : makeHand(offset: CGPoint(x: x, y: 0))
+    }
+    return [hand(-dx / 2), hand(dx / 2)]
+}
+
+/// Spielt Schritte (Hände, Anzahl Bilder) mit 30 Bildern/s ab und zählt die Auslösungen.
+func runScissors(_ d: ScissorsDetector, _ steps: [([HandFrame], Int)], start: Double = 0) -> (fired: Int, t: Double) {
+    var t = start
+    var fired = 0
+    for (hands, frames) in steps {
+        for _ in 0..<frames {
+            if d.update(hands: hands, t: t) { fired += 1 }
+            t += 1.0 / 30
+        }
+    }
+    return (fired, t)
+}
+
+@Test func scissorsInOutInFires() {
+    let d = ScissorsDetector()
+    let far = scissorsPair(dx: 0.6), near = scissorsPair(dx: 0.1)
+    let r = runScissors(d, [(far, 5), (near, 5), (far, 5), (near, 5)])
+    #expect(r.fired == 1)
+    #expect(d.holdsHands(at: r.t))
+    // Direkt danach nochmal: Pause verhindert doppeltes Auslösen.
+    #expect(runScissors(d, [(far, 5), (near, 5)], start: r.t).fired == 0)
+}
+
+@Test func scissorsNeedsTheFullSequence() {
+    let far = scissorsPair(dx: 0.6), near = scissorsPair(dx: 0.1)
+    // Nur rein–raus: noch nichts.
+    #expect(runScissors(ScissorsDetector(), [(far, 5), (near, 5), (far, 5)]).fired == 0)
+    // Offene Hände statt Scheren: nichts.
+    #expect(runScissors(ScissorsDetector(), [(scissorsPair(dx: 0.6, pose: "open"), 5), (scissorsPair(dx: 0.1, pose: "open"), 5),
+                                             (scissorsPair(dx: 0.6, pose: "open"), 5), (scissorsPair(dx: 0.1, pose: "open"), 5)]).fired == 0)
+    // Zu lange Pause zwischen den Schritten: von vorn.
+    #expect(runScissors(ScissorsDetector(), [(far, 5), (near, 5), ([], 90), (far, 5), (near, 5)]).fired == 0)
+}
+
+@Test func scissorsToleratesHiddenHandWhileInterlocked() {
+    let far = scissorsPair(dx: 0.6), near = scissorsPair(dx: 0.1)
+    let oneHand = [near[0]]
+    // Beim Ineinanderschieben sieht Vision kurz nur eine Hand.
+    let r = runScissors(ScissorsDetector(), [(far, 5), (near, 1), (oneHand, 5), (far, 5), (near, 1), (oneHand, 2)])
+    #expect(r.fired == 1)
+}
+
+@Test func websiteAddresses() {
+    #expect(WebsiteAddress.url(from: "youtube.com")?.absoluteString == "https://youtube.com")
+    #expect(WebsiteAddress.url(from: " https://www.apple.com/de/ ")?.host == "www.apple.com")
+    #expect(WebsiteAddress.url(from: "http://localhost:3000")?.port == 3000)
+    #expect(WebsiteAddress.url(from: "") == nil)
+    #expect(WebsiteAddress.url(from: "kein link") == nil)
+    #expect(WebsiteAddress.url(from: "file:///etc/passwd") == nil)
+}

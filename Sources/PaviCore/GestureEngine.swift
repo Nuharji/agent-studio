@@ -25,7 +25,7 @@ public protocol InputSink: AnyObject {
 
 /// Einzeln abschaltbare Gesten.
 public enum GestureFeature: String, CaseIterable, Sendable {
-    case move, click, drag, rightClick, scroll, zoom, spaces, missionControl, voice
+    case move, click, drag, rightClick, scroll, zoom, spaces, missionControl, voice, website
 
     public var label: String {
         switch self {
@@ -38,6 +38,7 @@ public enum GestureFeature: String, CaseIterable, Sendable {
         case .missionControl: "🖐 Mission Control (nach oben wischen)"
         case .voice: "🤙 Assistent-Geste"
         case .zoom: "🤏 Zoom (Daumen–Zeigefinger spreizen)"
+        case .website: "✌️✌️ Website öffnen (Scheren rein–raus–rein)"
         }
     }
 }

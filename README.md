@@ -64,6 +64,13 @@ Halte die Hand etwa 40–70 cm vor die Kamera, mit der Handfläche zur Kamera.
 | 🤙 Daumen + kleiner Finger, kurz halten | Sprachassistent aktivieren |
 | 👆 „L“-Form: Zeigefinger gestreckt, Daumen abgespreizt, übrige Finger eingerollt | **Zoomen:** Daumen und Zeigefinger auseinander → hineinzoomen (⌘ +), zusammen → herauszoomen (⌘ −). Der Zeiger bleibt dabei stehen. Funktioniert überall, wo ⌘ + und ⌘ − zoomen (Safari, Chrome, Vorschau, Pages …). |
 
+**✌️✌️ Website öffnen (zwei Hände):** Forme mit beiden Händen eine Schere ✌️ (Zeige- und Mittelfinger gestreckt, die anderen Finger eingerollt). Dann:
+1. Schiebe die Scheren ineinander.
+2. Zieh sie auseinander.
+3. Schieb sie wieder ineinander.
+
+Danach öffnet Pavi die Website, die du unter *Einstellungen → Gesten → ✌️✌️ Website-Geste* einträgst, z. B. `youtube.com`; `https://` ergänzt Pavi selbst. Jeder Schritt muss innerhalb von 2 Sekunden kommen. Im HUD siehst du beide Hände und den Fortschritt (BEREIT → 1/3 → 2/3 → WEBSITE ↗). Solange die Geste läuft, pausiert die Ein-Hand-Steuerung, damit ✌️ nicht scrollt. Pavi sucht nur dann nach zwei Händen, wenn eine Website eingetragen ist und die Geste im ✋-Menü eingeschaltet ist; sonst kostet das unnötig Rechenzeit.
+
 **Gesten kalibrieren:** Jede Hand ist anders. Unter ✋-Menü → *Gesten kalibrieren …* (oder *Einstellungen → Gesten → Kalibrieren …*, oder „Hey Pavi, kalibrieren“) misst Pavi deine Hand in vier Haltungen: offene Hand, Faust, Klick-Geste und Telefon-Geste. Pro Haltung hast du drei Sekunden Zeit, dann kurz still halten. Danach siehst du live, welche Geste Pavi mit den neuen Werten erkennt, und kannst sie übernehmen. Während der Kalibrierung steuert Pavi die Maus nicht. „Kalibrierung zurücksetzen“ stellt die Standardwerte wieder her.
 
 Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der erkannten Geste. Die Skelettfarbe zeigt den Modus: grün = Zeiger, gelb = Klick, cyan = Scrollen, orange = Pause, pink = Assistent.

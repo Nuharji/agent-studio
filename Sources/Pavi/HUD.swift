@@ -163,6 +163,10 @@ struct HUDSnapshot {
     var pose: Pose?
     var dragging: Bool
     var points: [Joint: CGPoint]
+    /// Zweite Hand (nur bei der ✌️✌️-Geste).
+    var otherPoints: [Joint: CGPoint] = [:]
+    /// Fortschritt der Zwei-Hand-Geste, z. B. „✌️✌️ REIN 1/3“.
+    var twoHandLabel: String? = nil
     /// Skelett horizontal spiegeln, wenn Anzeige und Erkennung unterschiedlich gespiegelt sind.
     var flipSkeleton: Bool = false
     var disabledGestures: Int
@@ -189,6 +193,16 @@ struct HUDView: View {
         .onPreferenceChange(HotspotKey.self) { rect in hotspot.rect = rect }
     }
 
+    private var twoHandLabel: String? {
+        if let fired = gestures.scissorsFiredAt, Date().timeIntervalSince(fired) < 1.5 { return "✌️✌️ WEBSITE ↗" }
+        switch gestures.scissorsStage {
+        case .idle: return nil
+        case .ready: return "✌️✌️ BEREIT · REIN"
+        case .firstIn: return "✌️✌️ 1/3 · RAUS"
+        case .out: return "✌️✌️ 2/3 · REIN"
+        }
+    }
+
     private var snapshot: HUDSnapshot {
         var errors: [String] = []
         if settings.gesturesEnabled, let e = gestures.errorMessage { errors.append(e) }
@@ -203,6 +217,8 @@ struct HUDView: View {
             pose: gestures.status.pose,
             dragging: gestures.status.dragging,
             points: gestures.points,
+            otherPoints: gestures.otherPoints,
+            twoHandLabel: twoHandLabel,
             flipSkeleton: settings.mirrorPreview != settings.mirrorCamera,
             disabledGestures: settings.disabledGestures.count,
             transcript: voice.transcript,
@@ -301,6 +317,7 @@ struct HUDBody<Camera: View>: View {
     }
 
     private var poseText: String {
+        if let two = snap.twoHandLabel { return two }
         guard snap.handVisible else { return "KEINE HAND" }
         var s = (snap.pose?.label ?? "…").uppercased()
         if snap.dragging { s += " · ZIEHT" }
@@ -313,7 +330,10 @@ struct HUDBody<Camera: View>: View {
                 camera()
                 PaviTheme.accentDeep.opacity(0.10)
                 Scanlines()
-                SkeletonView(points: snap.points, pose: snap.pose, flipped: snap.flipSkeleton)
+                SkeletonView(points: snap.points, pose: snap.twoHandLabel != nil ? .victory : snap.pose, flipped: snap.flipSkeleton)
+                if !snap.otherPoints.isEmpty {
+                    SkeletonView(points: snap.otherPoints, pose: snap.twoHandLabel != nil ? .victory : nil, flipped: snap.flipSkeleton)
+                }
                 Reticle().stroke(PaviTheme.accent.opacity(0.85), lineWidth: 1.2)
                 VStack {
                     HStack {

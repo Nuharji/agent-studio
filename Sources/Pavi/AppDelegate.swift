@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         voice.onVoiceEnabled = { [weak self] on in self?.settings.voiceEnabled = on }
         voice.onPreview = { [weak self] on in self?.settings.showPreview = on }
         voice.onCalibrate = { [weak self] in self?.showCalibration() }
+        gestures.onScissors = { [weak self] in self?.openWebsite() }
         calibration.onEnd = { [weak self] in self?.apply() }
 
         // Einstellungen live übernehmen.
@@ -215,6 +216,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func stopVoice() { voice.stopEverything() }
     @objc private func openSettings() { showSettings() }
     @objc private func openCalibration() { showCalibration() }
+
+    /// ✌️✌️-Geste: hinterlegte Website öffnen.
+    func openWebsite() {
+        guard let url = settings.websiteURL else {
+            NSSound.beep()
+            showSettings()
+            return
+        }
+        NSSound(named: "Glass")?.play()
+        NSWorkspace.shared.open(url)
+    }
     @objc private func toggleLoginItem() { settings.launchAtLogin.toggle() }
 
     func showCalibration() {

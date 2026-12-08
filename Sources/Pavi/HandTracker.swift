@@ -3,15 +3,21 @@ import PaviCore
 import QuartzCore
 import Vision
 
-/// Kamera + Vision: liefert pro Kamerabild eine erkannte Hand (oder nil).
+/// Kamera + Vision: liefert pro Kamerabild die Steuerhand (oder nil) und alle erkannten Hände.
 final class HandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
     let queue = DispatchQueue(label: "pavi.camera", qos: .userInteractive)
 
     /// Wird auf `queue` aufgerufen.
-    var onFrame: ((HandFrame?, Double) -> Void)?
+    var onFrame: ((HandFrame?, [HandFrame], Double) -> Void)?
     /// Nur auf `queue` lesen/schreiben.
     var mirror = true
+    /// 2, wenn Zwei-Hand-Gesten an sind (kostet etwas mehr Rechenzeit). Nur auf `queue`.
+    var maxHands = 1 {
+        didSet { request.maximumHandCount = maxHands }
+    }
+    /// Handflächenmitte der zuletzt steuernden Hand – damit bei zwei Händen dieselbe Hand den Zeiger behält.
+    private var lastPrimary: CGPoint?
 
     private var configured = false
     private let request: VNDetectHumanHandPoseRequest = {
@@ -90,21 +96,39 @@ final class HandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate 
         do {
             try handler.perform([request])
         } catch {
-            onFrame?(nil, t)
+            lastPrimary = nil
+            onFrame?(nil, [], t)
             return
         }
-        guard let obs = request.results?.first, obs.confidence > 0.3,
-              let recognized = try? obs.recognizedPoints(.all) else {
-            onFrame?(nil, t)
-            return
+        let aspect = width / max(height, 1)
+        let hands: [HandFrame] = (request.results ?? []).compactMap { obs in
+            guard obs.confidence > 0.3, let recognized = try? obs.recognizedPoints(.all) else { return nil }
+            var points: [Joint: CGPoint] = [:]
+            for (vnName, joint) in Self.jointMap {
+                guard let p = recognized[vnName], p.confidence > 0.1 else { continue }
+                // Vision: Ursprung unten links. Nutzer-Sicht: Ursprung oben links, ggf. gespiegelt.
+                let x = mirror ? 1 - p.location.x : p.location.x
+                points[joint] = CGPoint(x: x, y: 1 - p.location.y)
+            }
+            return HandFrame(points: points, aspect: aspect)
         }
-        var points: [Joint: CGPoint] = [:]
-        for (vnName, joint) in Self.jointMap {
-            guard let p = recognized[vnName], p.confidence > 0.1 else { continue }
-            // Vision: Ursprung unten links. Nutzer-Sicht: Ursprung oben links, ggf. gespiegelt.
-            let x = mirror ? 1 - p.location.x : p.location.x
-            points[joint] = CGPoint(x: x, y: 1 - p.location.y)
+        // Steuerhand: die, die der bisherigen am nächsten ist.
+        var primary = hands.first
+        if hands.count > 1, let last = lastPrimary {
+            primary = hands.min { Self.palmDistance($0, last) < Self.palmDistance($1, last) }
         }
-        onFrame?(HandFrame(points: points, aspect: width / max(height, 1)), t)
+        lastPrimary = primary.flatMap(Self.palm)
+        onFrame?(primary, hands, t)
+    }
+
+    private static func palm(_ f: HandFrame) -> CGPoint? {
+        let pts = [Joint.wrist, .indexMCP, .middleMCP, .littleMCP].compactMap { f[$0] }
+        guard !pts.isEmpty else { return nil }
+        return CGPoint(x: pts.map(\.x).reduce(0, +) / CGFloat(pts.count), y: pts.map(\.y).reduce(0, +) / CGFloat(pts.count))
+    }
+
+    private static func palmDistance(_ f: HandFrame, _ p: CGPoint) -> CGFloat {
+        guard let q = palm(f) else { return .infinity }
+        return hypot(q.x - p.x, q.y - p.y)
     }
 }
