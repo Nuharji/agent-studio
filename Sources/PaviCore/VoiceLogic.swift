@@ -5,18 +5,27 @@ import Foundation
 /// Findet das Weckwort ("Hey Pavi", "Hey Claude", …) in einem laufenden Transkript.
 /// Die Spracherkennung schreibt "Claude" auf Deutsch oft als "Cloud", "Klaud" o. ä. – daher die Varianten.
 public struct WakeWordMatcher: Sendable {
-    public static let defaultGreetings = ["hey", "hei", "hi", "he", "hallo", "ok", "okay", "o.k."]
-    public static let defaultNames = ["pavi", "pawi", "pavy", "pavie", "pavee", "pa vi", "paffi", "bavi",
+    public static let defaultGreetings = ["hey", "hei", "hej", "hay", "hi", "he", "ey", "hallo", "ok", "okay", "o.k."]
+    public static let defaultNames = ["pavi", "pawi", "pavy", "pavie", "pavee", "pa vi", "pa wie", "paffi", "bavi", "bawi",
                                       "claude", "claud", "cloud", "clod", "klod", "klaud", "klaut", "clode", "glod"]
+    /// "Pavi" ist kein deutsches Wort; die Erkennung schreibt es z. B. als "Pawi", "Pavy", "Bavi", "Paffi".
+    /// Diese Schreibweisen sind selten genug, um auch OHNE "Hey" davor als Weckwort zu gelten.
+    static let paviPattern = "(?:[pb]a(?:v|w|f|ff|vv|ww)(?:i|y|ie|ee|ey)|pa (?:vi|wie|wi|vie))"
+    /// Für die Apple-Spracherkennung: diese Wörter bevorzugt erkennen.
+    public static let contextualStrings = ["Hey Pavi", "Pavi", "Hey Claude", "Claude", "Hallo Pavi"]
 
     private let regex: NSRegularExpression?
+    private let nameOnly: NSRegularExpression?
     private let extraPhrases: [String]
 
     /// - Parameter extraPhrases: zusätzliche, vom Nutzer eingetragene Weckwörter (ganze Phrasen).
     public init(extraPhrases: [String] = []) {
         let greet = Self.defaultGreetings.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
         let names = Self.defaultNames.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
-        regex = try? NSRegularExpression(pattern: "\\b(?:\(greet))[\\s,!.]+(?:\(names))\\b", options: [.caseInsensitive])
+        // Trennzeichen optional: die Erkennung schreibt manchmal "Heypavi" zusammen.
+        regex = try? NSRegularExpression(pattern: "\\b(?:\(greet))[\\s,!.]*(?:\(names)|\(Self.paviPattern))\\b",
+                                         options: [.caseInsensitive])
+        nameOnly = try? NSRegularExpression(pattern: "\\b\(Self.paviPattern)\\b", options: [.caseInsensitive])
         self.extraPhrases = extraPhrases.map { Self.normalize($0) }.filter { !$0.isEmpty }
     }
 
@@ -31,10 +40,10 @@ public struct WakeWordMatcher: Sendable {
     public func command(in transcript: String) -> String? {
         let text = Self.normalize(transcript)
         var bestEnd: String.Index?
-        if let regex {
-            let ns = text as NSString
-            if let m = regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).last,
-               let r = Range(m.range, in: text) {
+        let ns = text as NSString
+        for re in [regex, nameOnly].compactMap({ $0 }) {
+            if let m = re.matches(in: text, range: NSRange(location: 0, length: ns.length)).last,
+               let r = Range(m.range, in: text), bestEnd == nil || r.upperBound > bestEnd! {
                 bestEnd = r.upperBound
             }
         }

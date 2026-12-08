@@ -83,7 +83,7 @@ struct SettingsView: View {
             }
             Section("Kamera") {
                 Toggle("Kamerabild spiegeln (bei normalen Webcams an lassen)", isOn: $settings.mirrorCamera)
-                Toggle("Messwerte im Kamerafenster anzeigen (zum Feintuning)", isOn: $settings.showDebug)
+                Toggle("Messwerte und gehörten Text im HUD anzeigen (Fehlersuche)", isOn: $settings.showDebug)
             }
             Section("Gesten") {
                 Text("""

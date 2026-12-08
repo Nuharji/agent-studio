@@ -197,6 +197,21 @@ func feed(_ e: GestureEngine, _ f: (Int) -> HandFrame?, from start: Int = 0, cou
     #expect(WakeWordMatcher(extraPhrases: ["Computer"]).command(in: "Computer licht an") == "licht an")
 }
 
+@Test func wakeWordMisrecognitions() {
+    let w = WakeWordMatcher()
+    // So schreibt die deutsche Erkennung "Hey Pavi" gern.
+    #expect(w.command(in: "Hey Pawi mach das Licht an") == "mach das licht an")
+    #expect(w.command(in: "Heypavi wie spät ist es") == "wie spät ist es")
+    #expect(w.command(in: "Ey, Bavi! Öffne Mail") == "öffne mail")
+    #expect(w.command(in: "Pavy wie spät ist es") == "wie spät ist es")      // ohne "Hey"
+    #expect(w.command(in: "hay pa wie öffne Notizen") == "öffne notizen")
+    #expect(w.command(in: "Paffi") == "")
+    // Keine Fehlauslösung bei normaler Sprache.
+    #expect(w.command(in: "Wir haben heute Pause und dann gehe ich nach Hause") == nil)
+    #expect(w.command(in: "das Baby schläft und der Papa liest") == nil)
+    #expect(w.command(in: "eine Wolke am Himmel") == nil)
+}
+
 @Test func localCommands() {
     #expect(CommandParser.parse("Stopp") == .stop)
     #expect(CommandParser.parse("neues Gespräch bitte") == .newConversation)

@@ -15,6 +15,8 @@ final class SpeechListener {
     var onEnded: ((Error?) -> Void)?
 
     private(set) var isRunning = false
+    /// Wörter, die die Erkennung bevorzugen soll (Weckwörter).
+    var contextualStrings: [String] = []
 
     enum ListenerError: LocalizedError {
         case unavailable, noMicrophone
@@ -35,6 +37,7 @@ final class SpeechListener {
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
         req.taskHint = .dictation
+        req.contextualStrings = contextualStrings
         if recognizer.supportsOnDeviceRecognition {
             req.requiresOnDeviceRecognition = true
         }

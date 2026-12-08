@@ -46,6 +46,12 @@ struct HUDView: View {
             if let err = gestures.errorMessage, settings.gesturesEnabled {
                 bubble(icon: "exclamationmark.triangle.fill", title: "Gesten", text: err, tint: .orange)
             }
+            if let err = voice.errorMessage, settings.voiceEnabled {
+                bubble(icon: "mic.slash.fill", title: "Sprache", text: err, tint: .orange)
+            }
+            if settings.showDebug && voice.state == .waiting {
+                bubble(icon: "ear", title: "Gehört", text: voice.heardWhileWaiting.isEmpty ? "Gehört: –" : "Gehört: „\(voice.heardWhileWaiting)“", tint: .secondary)
+            }
             if showVoice {
                 voiceCard
             }

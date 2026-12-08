@@ -26,6 +26,8 @@ final class VoiceAssistant: ObservableObject {
     @Published private(set) var response = ""
     @Published private(set) var activity = ""
     @Published var errorMessage: String?
+    /// Was die Erkennung im Wartemodus zuletzt gehört hat (zur Fehlersuche im HUD).
+    @Published private(set) var heardWhileWaiting = ""
 
     /// Vom AppDelegate gesetzt.
     var onGestures: ((Bool) -> Void)?
@@ -60,6 +62,7 @@ final class VoiceAssistant: ObservableObject {
     /// Weckwort-Modus an/aus (aus Einstellungen + Berechtigungen).
     func configure(wakeEnabled: Bool, authorized: Bool) {
         matcher = WakeWordMatcher(extraPhrases: settings.wakeWords)
+        listener.contextualStrings = WakeWordMatcher.contextualStrings + settings.wakeWords
         speaker.rate = Float(settings.speechRate)
         speaker.voiceIdentifier = settings.voiceIdentifier
         let changed = wakeEnabled != self.wakeEnabled || authorized != self.authorized
@@ -159,6 +162,7 @@ final class VoiceAssistant: ObservableObject {
     private func heard(_ text: String) {
         switch mode {
         case .wake:
+            heardWhileWaiting = String(text.suffix(80))
             if let cmd = matcher.command(in: text) {
                 startCommand(direct: false)
                 commandText = cmd
