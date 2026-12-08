@@ -129,7 +129,7 @@ rendert das HUD mit Beispieldaten als Bild.
 - **Weckwort wird nicht erkannt:** Unter *Systemeinstellungen → Tastatur → Diktat* muss Deutsch geladen sein. Alternativ trägst du eigene Weckwörter in den Einstellungen ein.
 - **Klicks lösen zu leicht oder zu schwer aus:** Passe den Regler *Klick-Empfindlichkeit* an.
 - **Stimme klingt blechern:** Pavi wählt automatisch die natürlichste installierte deutsche Stimme. Die einfachen Stimmen und die roboterhaften „Eloquence“-Stimmen (Shelley, Eddy, Grandpa …) kommen dabei zuletzt. Wirklich gut klingt es erst mit einer Premium-Stimme. Den Knopf zum Laden findest du unter *Einstellungen → Sprache → Stimmen laden …*.
-- **Andere Stimme gewünscht:** Installiere unter *Bedienungshilfen → Gesprochene Inhalte → Systemstimme → Stimmen verwalten* eine Premium-Stimme, zum Beispiel „Anna (Premium)“.
+- **Andere Stimme gewünscht:** Wähle sie unter *Einstellungen → Sprache → Stimme* aus und probier sie mit „Stimme testen“.
 
 ## Entwicklung
 
