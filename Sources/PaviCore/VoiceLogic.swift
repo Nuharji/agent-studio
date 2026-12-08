@@ -6,27 +6,60 @@ import Foundation
 /// Die Spracherkennung schreibt "Claude" auf Deutsch oft als "Cloud", "Klaud" o. ä. – daher die Varianten.
 public struct WakeWordMatcher: Sendable {
     public static let defaultGreetings = ["hey", "hei", "hej", "hay", "hi", "he", "ey", "hallo", "ok", "okay", "o.k."]
-    public static let defaultNames = ["pavi", "pawi", "pavy", "pavie", "pavee", "pa vi", "pa wie", "paffi", "bavi", "bawi",
-                                      "claude", "claud", "cloud", "clod", "klod", "klaud", "klaut", "clode", "glod"]
+    public static let paviNames = ["pavi", "pawi", "pavy", "pavie", "pavee", "pa vi", "pa wie", "paffi", "bavi", "bawi"]
+    public static let claudeNames = ["claude", "claud", "cloud", "clod", "klod", "klaud", "klaut", "clode", "glod"]
     /// "Pavi" ist kein deutsches Wort; die Erkennung schreibt es z. B. als "Pawi", "Pavy", "Bavi", "Paffi".
     /// Diese Schreibweisen sind selten genug, um auch OHNE "Hey" davor als Weckwort zu gelten.
     static let paviPattern = "(?:[pb]a(?:v|w|f|ff|vv|ww)(?:i|y|ie|ee|ey)|pa (?:vi|wie|wi|vie))"
-    /// Für die Apple-Spracherkennung: diese Wörter bevorzugt erkennen.
-    public static let contextualStrings = ["Hey Pavi", "Pavi", "Hey Claude", "Claude", "Hallo Pavi"]
 
     private let regex: NSRegularExpression?
     private let nameOnly: NSRegularExpression?
-    private let extraPhrases: [String]
+    /// Wörter, die die Erkennung bevorzugen soll (aktive Weckwörter).
+    public let contextualStrings: [String]
 
-    /// - Parameter extraPhrases: zusätzliche, vom Nutzer eingetragene Weckwörter (ganze Phrasen).
-    public init(extraPhrases: [String] = []) {
+    /// - Parameters:
+    ///   - extraPhrases: eigene Schlüsselwörter (z. B. „Jarvis“ oder „Computer“), funktionieren wie „Pavi“
+    ///   - includePavi: „Pavi“ (mit Varianten) als Weckwort
+    ///   - includeClaude: „Hey Claude“ (mit Varianten) als Weckwort
+    ///   - keywordsNeedGreeting: eigene Schlüsselwörter nur mit „Hey“/„Hallo“/„Okay“ davor
+    public init(extraPhrases: [String] = [], includePavi: Bool = true, includeClaude: Bool = true,
+                keywordsNeedGreeting: Bool = false) {
+        let custom = Self.cleanKeywords(extraPhrases)
+        // Leerzeichen im Schlüsselwort dürfen fehlen oder mehrfach sein („Hey Jar vis“).
+        let customPatterns = custom.map {
+            $0.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
+        }
+        var names: [String] = []
+        if includePavi { names += Self.paviNames.map(NSRegularExpression.escapedPattern(for:)) + [Self.paviPattern] }
+        if includeClaude { names += Self.claudeNames.map(NSRegularExpression.escapedPattern(for:)) }
+        names += customPatterns
         let greet = Self.defaultGreetings.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
-        let names = Self.defaultNames.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
         // Trennzeichen optional: die Erkennung schreibt manchmal "Heypavi" zusammen.
-        regex = try? NSRegularExpression(pattern: "\\b(?:\(greet))[\\s,!.]*(?:\(names)|\(Self.paviPattern))\\b",
-                                         options: [.caseInsensitive])
-        nameOnly = try? NSRegularExpression(pattern: "\\b\(Self.paviPattern)\\b", options: [.caseInsensitive])
-        self.extraPhrases = extraPhrases.map { Self.normalize($0) }.filter { !$0.isEmpty }
+        regex = names.isEmpty ? nil : try? NSRegularExpression(
+            pattern: "\\b(?:\(greet))[\\s,!.]*(?:\(names.joined(separator: "|")))\\b", options: [.caseInsensitive])
+        var alone: [String] = []
+        if includePavi { alone.append(Self.paviPattern) }
+        if !keywordsNeedGreeting { alone += customPatterns }
+        nameOnly = alone.isEmpty ? nil : try? NSRegularExpression(
+            pattern: "\\b(?:\(alone.joined(separator: "|")))\\b", options: [.caseInsensitive])
+
+        var context: [String] = []
+        if includePavi { context += ["Hey Pavi", "Pavi", "Hallo Pavi"] }
+        if includeClaude { context += ["Hey Claude", "Claude"] }
+        for k in extraPhrases.map({ $0.trimmingCharacters(in: .whitespaces) }) where !k.isEmpty {
+            context += [k, "Hey \(k)"]
+        }
+        contextualStrings = context
+    }
+
+    /// Gibt es überhaupt ein aktives Weckwort?
+    public var isEmpty: Bool { regex == nil && nameOnly == nil }
+
+    /// Bereinigt eingegebene Schlüsselwörter (klein, ohne Satzzeichen, ohne Doppelte).
+    public static func cleanKeywords(_ raw: [String]) -> [String] {
+        var seen = Set<String>()
+        return raw.map(normalize).map { $0.replacingOccurrences(of: ".", with: "") }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     public static func normalize(_ s: String) -> String {
@@ -44,11 +77,6 @@ public struct WakeWordMatcher: Sendable {
         for re in [regex, nameOnly].compactMap({ $0 }) {
             if let m = re.matches(in: text, range: NSRange(location: 0, length: ns.length)).last,
                let r = Range(m.range, in: text), bestEnd == nil || r.upperBound > bestEnd! {
-                bestEnd = r.upperBound
-            }
-        }
-        for phrase in extraPhrases {
-            if let r = text.range(of: phrase, options: .backwards), bestEnd == nil || r.upperBound > bestEnd! {
                 bestEnd = r.upperBound
             }
         }

@@ -75,8 +75,10 @@ final class VoiceAssistant: ObservableObject {
 
     /// Weckwort-Modus an/aus (aus Einstellungen + Berechtigungen).
     func configure(wakeEnabled: Bool, authorized: Bool) {
-        matcher = WakeWordMatcher(extraPhrases: settings.wakeWords)
-        listener.contextualStrings = WakeWordMatcher.contextualStrings + settings.wakeWords
+        matcher = settings.wakeMatcher
+        listener.contextualStrings = matcher.contextualStrings
+        // Ohne aktives Schlüsselwort gibt es nichts, worauf Pavi warten könnte.
+        let wakeEnabled = wakeEnabled && !matcher.isEmpty
         speaker.rate = Float(settings.speechRate)
         speaker.voiceIdentifier = settings.voiceIdentifier
         let changed = wakeEnabled != self.wakeEnabled || authorized != self.authorized
@@ -318,8 +320,9 @@ final class VoiceAssistant: ObservableObject {
             reply(on ? "Gestensteuerung ist an\(n)." : "Gestensteuerung ist aus\(n).")
         case .voice(let on):
             onVoiceEnabled?(on)
-            reply(on ? "Ich höre wieder auf Hey Pavi\(n)."
-                     : "Alles klar\(n). Ich höre nicht mehr auf Hey Pavi. Hol mich mit der Telefon-Geste oder Control Option Leertaste zurück.")
+            let wake = settings.wakeExample
+            reply(on ? "Ich höre wieder auf \(wake)\(n)."
+                     : "Alles klar\(n). Ich höre nicht mehr auf \(wake). Hol mich mit der Telefon-Geste oder Control Option Leertaste zurück.")
         case .preview(let on):
             onPreview?(on)
             reply(on ? "Kamerabild ist wieder da\(n)." : "Kamerabild ist minimiert\(n).")

@@ -259,6 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private func showSettings() {
         if settingsWindow == nil {
             let view = SettingsView(settings: settings, permissions: permissions, locator: ClaudeLocator(),
+                                    assistant: voice, draft: KeywordDraft(),
                                     calibrate: { [weak self] in self?.showCalibration() }) { [weak self] in
                 let s = Speaker()
                 s.rate = Float(self?.settings.speechRate ?? 0.52)

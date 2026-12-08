@@ -260,6 +260,32 @@ func zoomHand(_ k: CGFloat) -> HandFrame {
     #expect(WakeWordMatcher(extraPhrases: ["Computer"]).command(in: "Computer licht an") == "licht an")
 }
 
+@Test func customKeywords() {
+    let w = WakeWordMatcher(extraPhrases: ["Jarvis", " Mein Freund "])
+    #expect(w.command(in: "Hey Jarvis, wie spät ist es?") == "wie spät ist es")
+    #expect(w.command(in: "jarvis öffne Safari") == "öffne safari")              // allein, wie „Pavi“
+    #expect(w.command(in: "Okay meinfreund mach Musik an") == "mach musik an")   // Leerzeichen darf fehlen
+    #expect(w.command(in: "Hey Pavi was geht") == "was geht")                     // Pavi bleibt aktiv
+    // Nur ganze Wörter: „Jarvisse“ ist kein Weckwort.
+    #expect(w.command(in: "die jarvisse sind da") == nil)
+    #expect(WakeWordMatcher(extraPhrases: ["Computer"]).command(in: "mein computerspiel startet") == nil)
+}
+
+@Test func keywordOptions() {
+    let greet = WakeWordMatcher(extraPhrases: ["Computer"], keywordsNeedGreeting: true)
+    #expect(greet.command(in: "der computer ist langsam") == nil)
+    #expect(greet.command(in: "Hallo Computer, Licht an") == "licht an")
+
+    let noPavi = WakeWordMatcher(extraPhrases: ["Jarvis"], includePavi: false, includeClaude: false)
+    #expect(noPavi.command(in: "Hey Pavi wie spät") == nil)
+    #expect(noPavi.command(in: "Hey Claude wie spät") == nil)
+    #expect(noPavi.command(in: "Hey Jarvis wie spät") == "wie spät")
+    #expect(noPavi.contextualStrings == ["Jarvis", "Hey Jarvis"])
+
+    #expect(WakeWordMatcher(includePavi: false, includeClaude: false).isEmpty)
+    #expect(WakeWordMatcher.cleanKeywords(["Jarvis", "jarvis!", " ", "K.I.T.T."]) == ["jarvis", "kitt"])
+}
+
 @Test func wakeWordMisrecognitions() {
     let w = WakeWordMatcher()
     // So schreibt die deutsche Erkennung "Hey Pavi" gern.

@@ -3,6 +3,11 @@ import AVFoundation
 import PaviCore
 import SwiftUI
 
+/// Eingabefeld für ein neues Schlüsselwort (ersetzt @State).
+final class KeywordDraft: ObservableObject {
+    @Published var text = ""
+}
+
 /// Ersetzt @State (dessen Makro-Plugin den Command Line Tools fehlt).
 final class ClaudeLocator: ObservableObject {
     @Published var found: String?
@@ -13,6 +18,8 @@ struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var permissions: Permissions
     @ObservedObject var locator: ClaudeLocator
+    @ObservedObject var assistant: VoiceAssistant
+    @ObservedObject var draft: KeywordDraft
     var calibrate: () -> Void = {}
     var testVoice: () -> Void
 
@@ -154,10 +161,42 @@ struct SettingsView: View {
             Section("Ansprache") {
                 TextField("Dein Name (so spricht Pavi dich an)", text: $settings.userName)
             }
+            Section("Schlüsselwörter – darauf hört Pavi") {
+                Toggle("„Pavi“ (auch „Hey Pavi“)", isOn: $settings.wakePavi)
+                Toggle("„Hey Claude“", isOn: $settings.wakeClaude)
+                ForEach(settings.wakeKeywords, id: \.self) { k in
+                    HStack {
+                        Text("„\(k)“")
+                        Spacer()
+                        Button {
+                            settings.wakeKeywords.removeAll { $0 == k }
+                        } label: {
+                            Image(systemName: "minus.circle.fill").foregroundStyle(.red)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Entfernen")
+                    }
+                }
+                HStack {
+                    TextField("Neues Schlüsselwort, z. B. Jarvis", text: $draft.text)
+                        .onSubmit(addKeyword)
+                    Button("Hinzufügen", action: addKeyword)
+                        .disabled(draft.text.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                Toggle("Eigene Schlüsselwörter nur mit „Hey“, „Hallo“ oder „Okay“ davor", isOn: $settings.keywordsNeedGreeting)
+                Text(settings.keywordsNeedGreeting
+                     ? "Sicherer bei Alltagswörtern wie „Computer“: nur „Hey Computer, …“ weckt Pavi."
+                     : "Das Schlüsselwort allein reicht, z. B. „Jarvis, wie spät ist es?“. Gut für ungewöhnliche Namen.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if settings.wakeMatcher.isEmpty {
+                    Text("⚠️ Kein Schlüsselwort aktiv – Pavi hört dann nur auf die 🤙-Geste und ⌃⌥ Leertaste.")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                keywordTest
+            }
             Section("Aktivierung") {
-                TextField("Zusätzliche Weckwörter (mit Komma getrennt)", text: $settings.extraWakeWords)
                 slider("Pause bis Kommando-Ende", value: $settings.silenceTimeout, in: 0.8...3.0, left: "kurz", right: "lang")
-                Text("Standard: „Hey Pavi“, „Hey Claude“ (auch „Hallo …“, „Okay …“). Zusätzlich: 🤙-Geste oder ⌃⌥ Leertaste.")
+                Text("Außer mit Schlüsselwörtern auch mit der 🤙-Geste oder ⌃⌥ Leertaste.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Unterbrechen: während Pavi spricht auf „Stopp“ und „Hey Pavi …“ hören", isOn: $settings.bargeIn)
                 Text("Am besten mit Kopfhörern – über Lautsprecher hört das Mikrofon Pavi selbst mit (das eigene Echo wird herausgefiltert).")
@@ -180,6 +219,32 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func addKeyword() {
+        settings.addWakeKeyword(draft.text)
+        draft.text = ""
+    }
+
+    /// Live-Test: was die Erkennung gerade hört und ob ein Schlüsselwort darin erkannt wird.
+    @ViewBuilder private var keywordTest: some View {
+        let heard = assistant.heardWhileWaiting
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Ausprobieren: sag dein Schlüsselwort").font(.caption.bold())
+            if !settings.voiceEnabled || assistant.state == .off {
+                Text("Pavi hört gerade nicht zu (Sprachassistent aus).").font(.caption).foregroundStyle(.secondary)
+            } else if heard.isEmpty {
+                Text("Noch nichts gehört …").font(.caption).foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .top) {
+                    Text("Gehört: „\(heard)“").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Spacer()
+                    if settings.wakeMatcher.command(in: heard) != nil {
+                        Text("✓ erkannt").font(.caption.bold()).foregroundStyle(.green)
+                    }
+                }
+            }
+        }
     }
 
     static func openVoiceSettings() {

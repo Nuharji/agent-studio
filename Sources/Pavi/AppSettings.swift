@@ -60,7 +60,23 @@ final class AppSettings: ObservableObject {
     /// So spricht Pavi dich an.
     @Published var userName: String { didSet { d.set(userName, forKey: "userName") } }
     @Published var voiceEnabled: Bool { didSet { d.set(voiceEnabled, forKey: "voiceEnabled") } }
-    @Published var extraWakeWords: String { didSet { d.set(extraWakeWords, forKey: "extraWakeWords") } }
+    /// Eigene Schlüsselwörter, die wie „Pavi“ funktionieren (z. B. „Jarvis“).
+    @Published var wakeKeywords: [String] { didSet { d.set(wakeKeywords, forKey: "wakeKeywords") } }
+    @Published var wakePavi: Bool { didSet { d.set(wakePavi, forKey: "wakePavi") } }
+    @Published var wakeClaude: Bool { didSet { d.set(wakeClaude, forKey: "wakeClaude") } }
+    /// Eigene Schlüsselwörter nur mit „Hey“/„Hallo“/„Okay“ davor (weniger Fehlauslöser).
+    @Published var keywordsNeedGreeting: Bool { didSet { d.set(keywordsNeedGreeting, forKey: "keywordsNeedGreeting") } }
+
+    var wakeMatcher: WakeWordMatcher {
+        WakeWordMatcher(extraPhrases: wakeKeywords, includePavi: wakePavi, includeClaude: wakeClaude,
+                        keywordsNeedGreeting: keywordsNeedGreeting)
+    }
+
+    func addWakeKeyword(_ raw: String) {
+        let k = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !k.isEmpty, !wakeKeywords.contains(where: { $0.caseInsensitiveCompare(k) == .orderedSame }) else { return }
+        wakeKeywords.append(k)
+    }
     @Published var silenceTimeout: Double { didSet { d.set(silenceTimeout, forKey: "silenceTimeout") } }
     @Published var speechRate: Double { didSet { d.set(speechRate, forKey: "speechRate") } }
     @Published var voiceIdentifier: String { didSet { d.set(voiceIdentifier, forKey: "voiceIdentifier") } }
@@ -110,7 +126,12 @@ final class AppSettings: ObservableObject {
 
         voiceEnabled = bool("voiceEnabled", true)
         userName = str("userName", Self.systemFirstName())
-        extraWakeWords = str("extraWakeWords", "")
+        // Übernahme der früheren Komma-Liste „Zusätzliche Weckwörter“.
+        wakeKeywords = d.stringArray(forKey: "wakeKeywords")
+            ?? str("extraWakeWords", "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        wakePavi = bool("wakePavi", true)
+        wakeClaude = bool("wakeClaude", true)
+        keywordsNeedGreeting = bool("keywordsNeedGreeting", false)
         silenceTimeout = dbl("silenceTimeout", 1.4)
         speechRate = dbl("speechRate", 0.5)
         voiceIdentifier = str("voiceIdentifier", "")
@@ -149,7 +170,10 @@ final class AppSettings: ObservableObject {
 
     var trimmedName: String { userName.trimmingCharacters(in: .whitespaces) }
 
-    var wakeWords: [String] {
-        extraWakeWords.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    /// So ruft man Pavi, z. B. „Hey Pavi“ oder „Hey Jarvis“ (für Ansagen).
+    var wakeExample: String {
+        if wakePavi { return "Hey Pavi" }
+        if let k = wakeKeywords.first { return keywordsNeedGreeting ? "Hey \(k)" : k }
+        return wakeClaude ? "Hey Claude" : "Control Option Leertaste"
     }
 }

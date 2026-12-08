@@ -91,6 +91,7 @@ Die Gesten laufen dabei weiter, und es bleibt eine kleine Leiste mit der erkannt
 
 - **Aktivieren:** „**Hey Pavi**“ oder „**Hey Claude**“ sagen (auch „Hallo …“ oder „Okay …“), die 🤙-Geste machen oder **⌃⌥ Leertaste** drücken.
 - Sprich danach deinen Befehl. Nach einer kurzen Pause schickt Pavi ihn ab.
+- **Eigene Schlüsselwörter:** Unter *Einstellungen → Sprache → Schlüsselwörter* fügst du eigene Wörter hinzu, z. B. „Jarvis“. Sie funktionieren wie „Pavi“: allein („Jarvis, wie spät ist es?“) oder mit Begrüßung („Hey Jarvis …“, „Hallo …“, „Okay …“). Gezählt werden nur ganze Wörter. „Pavi“ und „Hey Claude“ kannst du einzeln abschalten. Für Alltagswörter wie „Computer“ schaltest du *nur mit „Hey“ davor* ein, damit Pavi nicht ständig anspringt. Darunter zeigt ein Live-Test, was die Erkennung gerade hört und ob dein Wort erkannt wurde. Ungewöhnliche Namen schreibt die Spracherkennung manchmal anders. Trag dann die Schreibweise, die im Test erscheint, als weiteres Schlüsselwort ein.
 - **Unterbrechen:** Während Pavi nachdenkt oder spricht, kannst du „**Stopp**“ sagen (auch „hör auf“, „sei still“, „danke, das reicht“). Pavi verstummt dann und bricht ab. Mit „**Hey Pavi**, …“ gibst du direkt einen neuen Befehl. Was Pavi selbst gerade sagt, filtert er heraus, damit er sich nicht selbst unterbricht. Am zuverlässigsten klappt das mit Kopfhörern. Abschalten kannst du es unter *Einstellungen → Sprache*.
 - **⌃⌥ Leertaste** während Pavi spricht: Pavi verstummt und hört dir wieder zu.
 - **⌃⌥ G**: Gestensteuerung an/aus.
