@@ -64,8 +64,8 @@ struct SettingsView: View {
             Section("Ein/Aus") {
                 Toggle("Gestensteuerung (⌃⌥G)", isOn: $settings.gesturesEnabled)
                 Toggle("Sprachassistent hört auf „Hey Pavi“ / „Hey Claude“", isOn: $settings.voiceEnabled)
-                Toggle("HUD anzeigen (⌃⌥ A)", isOn: $settings.hudVisible)
-                Toggle("Dynamic Island am Notch (Sprache, Timer, Hinweise)", isOn: $settings.showIsland)
+                Toggle("Anzeige einblenden (⌃⌥ A)", isOn: $settings.hudVisible)
+                Toggle("Alles im Notch (Dynamic Island) statt HUD oben rechts", isOn: $settings.showIsland)
                 Toggle("Kamerabild mit Hand-Skelett anzeigen", isOn: $settings.showPreview)
                 Toggle("Beim Anmelden automatisch starten", isOn: $settings.launchAtLogin)
             }

@@ -39,34 +39,43 @@ func renderHUDPreview(to path: String) {
     let fakeCamera = LinearGradient(colors: [Color(white: 0.16), Color(white: 0.07)], startPoint: .top, endPoint: .bottom)
     let name = AppSettings.shared.trimmedName
     let notch = IslandGeometry(notchWidth: 190, notchHeight: 32)
-    func island(_ s: HUDSnapshot, toast: IslandToast? = nil) -> some View {
-        IslandBody(snap: s, geometry: notch, toast: toast)
-            .frame(height: 150, alignment: .top)
+    let fakeNotch = IslandGeometry(artificial: true, notchWidth: IslandGeometry.artificialWidth, notchHeight: 24)
+    func island(_ s: HUDSnapshot, geometry: IslandGeometry? = nil, toast: IslandToast? = nil, hand: Bool = false,
+                height: CGFloat = 150) -> some View {
+        let g = geometry ?? notch
+        return IslandBody(snap: s, geometry: g, toast: toast, handRecent: hand) { fakeCamera }
+            .frame(height: height, alignment: .top)
             .clipped()
             .background(alignment: .top) {
                 // angedeutete Menüleiste
-                Color(white: 0.85).opacity(0.35).frame(height: 32)
+                Color(white: 0.85).opacity(0.35).frame(height: g.notchHeight)
             }
     }
-    let islands = HStack(alignment: .top, spacing: 16) {
-        island({
-            var s = snap(.waiting, pose: nil, pinch: false)
-            s.timers = [HUDTimer(id: UUID(), time: "9:42", label: "Die Wäsche", isAlarm: false)]
-            return s
-        }())
-        // Künstlicher Notch (Mac ohne Notch) in Ruhe
-        IslandBody(snap: snap(.waiting, pose: nil, pinch: false),
-                   geometry: IslandGeometry(artificial: true, notchWidth: IslandGeometry.artificialWidth, notchHeight: 24), toast: nil)
-            .frame(width: 300, height: 150, alignment: .top)
-            .clipped()
-            .background(alignment: .top) { Color(white: 0.85).opacity(0.35).frame(height: 24) }
-        island(snap(.waiting, pose: nil, pinch: false), toast: IslandToast(symbol: "puzzlepiece.extension.fill", text: "Blender-Plugin aktiv"))
-        island({
-            var s = snap(.speaking, pose: nil, pinch: false, transcript: "Wie wird das Wetter morgen",
-                         response: "Morgen wird es sonnig bei bis zu zwölf Grad, \(name).")
-            s.plugin = "Blender"
-            return s
-        }())
+    let withTimer: HUDSnapshot = {
+        var s = snap(.waiting, pose: .pointer, pinch: false)
+        s.timers = [HUDTimer(id: UUID(), time: "9:42", label: "Die Wäsche", isAlarm: false)]
+        return s
+    }()
+    let islands = VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .top, spacing: 16) {
+            island(snap(.waiting, pose: nil, pinch: false), geometry: fakeNotch, height: 90)
+            island(withTimer, height: 90)
+            island({ var s = withTimer; s.showCamera = false; return s }(), hand: true, height: 90)   // Hand da, Kamerabild aus
+        }
+        HStack(alignment: .top, spacing: 16) {
+            island(snap(.waiting, pose: .pinchIndex, pinch: true), hand: true, height: 320)
+            island({
+                var s = snap(.speaking, pose: nil, pinch: false, transcript: "Wie wird das Wetter morgen",
+                             response: "Morgen wird es sonnig bei bis zu zwölf Grad, \(name).")
+                s.plugin = "Blender"
+                return s
+            }(), height: 200)
+            VStack(spacing: 0) {
+                island(snap(.waiting, pose: nil, pinch: false), toast: IslandToast(symbol: "puzzlepiece.extension.fill", text: "Blender-Plugin aktiv"), height: 110)
+                island(snap(.waiting, pose: nil, pinch: false,
+                            errors: ["Bedienungshilfen-Berechtigung fehlt – Pavi kann die Maus noch nicht steuern."]), height: 120)
+            }
+        }
     }
     let hudRow = HStack(alignment: .top, spacing: 24) {
         HUDBody(snap: {

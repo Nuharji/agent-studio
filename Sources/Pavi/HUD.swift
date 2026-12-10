@@ -119,8 +119,6 @@ struct HUDSnapshot {
     var voiceEnabled: Bool
     var gesturesRunning: Bool
     var showCamera: Bool
-    /// Sprache und Timer zeigt die Dynamic Island – dann nicht doppelt im HUD.
-    var islandActive: Bool = false
     var handVisible: Bool
     var pose: Pose?
     var dragging: Bool
@@ -150,6 +148,29 @@ struct HUDTimer: Identifiable {
     var label: String
     var isAlarm: Bool
     var paused: Bool = false
+}
+
+extension HUDSnapshot {
+    var poseText: String {
+        if let two = twoHandLabel { return two }
+        guard handVisible else { return "Keine Hand" }
+        var s = pose?.label ?? "…"
+        if dragging { s += " · zieht" }
+        return s
+    }
+
+    var poseSymbol: String {
+        guard handVisible else { return "hand.raised.slash" }
+        switch pose {
+        case .pinchIndex?, .pinchMiddle?: return "hand.tap.fill"
+        case .victory?: return "scroll"
+        case .fist?: return "pause.circle.fill"
+        case .phone?: return "waveform"
+        case .zoom?: return "plus.magnifyingglass"
+        case .openPalm?: return "hand.raised.fingers.spread.fill"
+        default: return "cursorarrow.motionlines"
+        }
+    }
 }
 
 extension VoiceState {
@@ -205,7 +226,6 @@ extension HUDSnapshot {
             voiceEnabled: settings.voiceEnabled,
             gesturesRunning: settings.gesturesEnabled && gestures.running,
             showCamera: settings.showPreview,
-            islandActive: settings.showIsland,
             handVisible: gestures.status.handVisible,
             pose: gestures.status.pose,
             dragging: gestures.status.dragging,
@@ -241,9 +261,7 @@ struct HUDBody<Camera: View>: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
             header
-            if !snap.islandActive {
-                ForEach(snap.timers) { timerChip($0) }
-            }
+            ForEach(snap.timers) { timerChip($0) }
             if snap.gesturesRunning && snap.showCamera {
                 cameraCard
             } else if snap.gesturesRunning {
@@ -267,7 +285,7 @@ struct HUDBody<Camera: View>: View {
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: snap.voiceState)
     }
 
-    private var showVoice: Bool { !snap.islandActive && snap.voiceState != .off && snap.voiceState != .waiting }
+    private var showVoice: Bool { snap.voiceState != .off && snap.voiceState != .waiting }
 
     // Kopfzeile: Pavi-Kugel, Name, Status, Schalter-Anzeigen, Ausblenden.
     private var header: some View {
@@ -305,26 +323,8 @@ struct HUDBody<Camera: View>: View {
             .frame(width: 16)
     }
 
-    private var poseText: String {
-        if let two = snap.twoHandLabel { return two }
-        guard snap.handVisible else { return "Keine Hand" }
-        var s = snap.pose?.label ?? "…"
-        if snap.dragging { s += " · zieht" }
-        return s
-    }
-
-    private var poseSymbol: String {
-        guard snap.handVisible else { return "hand.raised.slash" }
-        switch snap.pose {
-        case .pinchIndex?, .pinchMiddle?: return "hand.tap.fill"
-        case .victory?: return "scroll"
-        case .fist?: return "pause.circle.fill"
-        case .phone?: return "waveform"
-        case .zoom?: return "plus.magnifyingglass"
-        case .openPalm?: return "hand.raised.fingers.spread.fill"
-        default: return "cursorarrow.motionlines"
-        }
-    }
+    private var poseText: String { snap.poseText }
+    private var poseSymbol: String { snap.poseSymbol }
 
     private var cameraCard: some View {
         VStack(spacing: 0) {

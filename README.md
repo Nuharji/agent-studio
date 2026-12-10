@@ -8,15 +8,19 @@ Pavi ist eine Menüleisten-App für macOS. Damit bedienst du den Mac mit **Handg
 
 Wie der Auftrag entstanden ist, steht in [PROMPT.md](PROMPT.md).
 
-![Oben: Dynamic Island mit Timer, künstlicher Notch in Ruhe, Plugin-Hinweis und Antwort. Unten: HUD bereit, Klick-Geste beim Zuhören, Antwort](docs/hud-vorschau.png)
+![Oben: Dynamic Island in Ruhe (künstlicher Notch), mit Timer, mit Geste, mit Kamerabild, beim Antworten, mit Plugin-Hinweis und mit Warnung. Unten: das klassische HUD](docs/hud-vorschau.png)
 
-Das HUD oben rechts besteht aus dunklen, abgerundeten Karten mit Himmelblau als Akzent. Die blaue Kugel links oben zeigt, was Pavi gerade tut:
-- ruhiges Atmen: wartet auf „Hey Pavi“
-- Ringe nach außen: hört zu
-- kreisender Lichtbogen: denkt nach
-- kräftiges Pulsieren: spricht
+**Alles im Notch:** Pavi zeigt alles in einer schwarzen Dynamic Island, die aus dem Notch wächst, wie beim iPhone. Die blaue Kugel darin zeigt, was Pavi gerade tut: ruhiges Atmen heißt wartet, Ringe nach außen hört zu, ein kreisender Lichtbogen denkt nach, kräftiges Pulsieren spricht.
 
-**Dynamic Island:** Am Notch wächst eine schwarze Island aus dem Bildschirmrand, wie beim iPhone. Hört Pavi zu, denkt nach oder antwortet, klappt sie auf und zeigt Gesagtes und Antwort. Läuft ein Timer, steht der Countdown links und rechts neben dem Notch. Kommt eine App mit Plugin nach vorne, erscheint kurz ein Hinweis (z. B. „Blender-Plugin aktiv“). Hat dein Mac keinen Notch (ältere MacBooks, externe Monitore), zeichnet Pavi oben in der Mitte der Menüleiste einen künstlichen Notch, und die Island lebt komplett darin. Er ist so hoch wie die Menüleiste und 180 Punkte breit; Klicks gehen durch ihn hindurch. Bei vielen Menüpunkten kann er die mittleren verdecken, weil macOS ihn nicht kennt. Ist sie an, zeigt das HUD Sprache und Timer nicht doppelt. Ein- und ausschalten: *Einstellungen → Allgemein → Dynamic Island*.
+- **In Ruhe** ist nur der Notch zu sehen.
+- **Timer und Gesten** stehen links und rechts neben dem Notch: links die aktuelle Geste (z. B. „Zeiger“, „Klick“) bzw. der Timer-Name, rechts der Countdown.
+- **Kamerabild:** Ist eine Hand im Bild, klappt die Island mit Kamerabild und Hand-Skelett auf. Ohne Hand klappt sie wieder zu. Mit ⌃⌥ K schaltest du das Kamerabild ab; dann steht nur die Geste neben dem Notch.
+- **Sprache:** Hört Pavi zu, denkt nach oder antwortet, zeigt die Island Gesagtes und Antwort.
+- **Hinweise und Warnungen**, z. B. „Blender-Plugin aktiv“ oder eine fehlende Berechtigung, fahren kurz bzw. so lange aus, bis das Problem behoben ist.
+
+Hat dein Mac keinen Notch (ältere MacBooks, externe Monitore), zeichnet Pavi oben in der Mitte der Menüleiste einen künstlichen Notch, und die Island lebt komplett darin. Er ist so hoch wie die Menüleiste und 180 Punkte breit; Klicks gehen durch ihn hindurch. Bei vielen Menüpunkten kann er die mittleren verdecken, weil macOS ihn nicht kennt.
+
+Wer lieber das frühere HUD oben rechts möchte (dunkle Karten mit Kamerabild, Timern und Antwort), schaltet *Einstellungen → Allgemein → Alles im Notch* aus. ⌃⌥ A blendet die Anzeige ganz aus und wieder ein.
 
 **Ansprache:** Pavi spricht dich mit deinem Namen an, sowohl in Claudes Antworten als auch in seinen eigenen Sätzen. Standardmäßig nimmt Pavi deinen Vornamen aus dem macOS-Benutzerkonto. Ändern kannst du ihn unter *Einstellungen → Sprache → Ansprache*.
 
@@ -109,7 +113,7 @@ Gutes Licht von vorn hilft am meisten. Bei wenig Licht liefert die Kamera wenige
 - **⌃⌥ M**: Mini-Menü öffnen, z. B. um einzelne Gesten abzuschalten.
 - **⌃⌥ K**: Kamerabild minimieren bzw. aufklappen.
 - **⌃⌥ H**: Verlauf öffnen.
-- **⌃⌥ A**: HUD komplett aus- bzw. einblenden. Das geht auch mit dem kleinen **✕** im HUD (neben den Hand- und Mikrofon-Symbolen), per Sprache („HUD ausblenden“, „Anzeige einblenden“, „versteck dich“, „zeig dich wieder“) oder im ✋-Menü unter „HUD anzeigen“. Bei ausgeblendetem HUD laufen Gesten und Sprache weiter; den Zustand zeigt dann nur das Menüleisten-Symbol.
+- **⌃⌥ A**: Anzeige (Island bzw. HUD) komplett aus- bzw. einblenden. Das geht auch mit dem kleinen **✕** im HUD (neben den Hand- und Mikrofon-Symbolen), per Sprache („HUD ausblenden“, „Anzeige einblenden“, „versteck dich“, „zeig dich wieder“) oder im ✋-Menü unter „HUD anzeigen“. Bei ausgeblendetem HUD laufen Gesten und Sprache weiter; den Zustand zeigt dann nur das Menüleisten-Symbol.
 
 Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 

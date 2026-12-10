@@ -41,6 +41,8 @@ struct IslandToast: Equatable {
 final class IslandModel: ObservableObject {
     @Published var geometry = IslandGeometry.fallback
     @Published private(set) var toast: IslandToast?
+    /// Wann zuletzt eine Hand zu sehen war (nicht veröffentlicht – ändert sich mit jedem Kamerabild).
+    var handSeenAt = Date.distantPast
     private var hideWork: DispatchWorkItem?
 
     func show(_ symbol: String, _ text: String, seconds: Double = 2.6) {
@@ -56,7 +58,7 @@ final class IslandModel: ObservableObject {
 
 /// Randloses Fenster oben in der Mitte, über der Menüleiste. Klicks gehen immer hindurch.
 final class IslandPanel: NSPanel {
-    static let size = NSSize(width: 440, height: 260)
+    static let size = NSSize(width: 440, height: 340)
     let model: IslandModel
 
     init<Content: View>(rootView: Content, model: IslandModel) {
@@ -102,26 +104,37 @@ struct IslandView: View {
     @ObservedObject var model: IslandModel
 
     var body: some View {
-        IslandBody(snap: HUDSnapshot.live(gestures: gestures, voice: voice, settings: settings, timers: timers, plugins: plugins),
-                   geometry: model.geometry, toast: model.toast)
+        let snap = HUDSnapshot.live(gestures: gestures, voice: voice, settings: settings, timers: timers, plugins: plugins)
+        // Hand kurz weg (Erkennung setzt aus) → Kamerabild nicht sofort zuklappen.
+        if snap.handVisible || snap.twoHandLabel != nil { model.handSeenAt = Date() }
+        return IslandBody(snap: snap, geometry: model.geometry, toast: model.toast,
+                          handRecent: Date().timeIntervalSince(model.handSeenAt) < 1.2) {
+            CameraPreview(session: gestures.tracker.session, mirrored: settings.mirrorPreview)
+        }
     }
 }
 
-/// Die Island selbst – schwarz wie der Notch, wächst je nach Zustand.
-struct IslandBody: View {
+/// Die Island selbst – schwarz wie der Notch, wächst je nach Zustand. Hier lebt alles, was Pavi anzeigt.
+struct IslandBody<Camera: View>: View {
     let snap: HUDSnapshot
     let geometry: IslandGeometry
     let toast: IslandToast?
+    /// Hand gerade (oder vor Kurzem) im Bild.
+    var handRecent: Bool = false
+    @ViewBuilder let camera: () -> Camera
 
-    enum Mode: Equatable { case hidden, compact, toast, expanded }
+    enum Mode: Equatable { case hidden, compact, toast, alert, camera, voice }
 
+    /// Wichtigstes zuerst: Sprache > Hinweis > Kamerabild > Warnung > kleine Flügel > Ruhe.
     var mode: Mode {
         switch snap.voiceState {
-        case .listening, .thinking, .speaking: return .expanded
+        case .listening, .thinking, .speaking: return .voice
         default: break
         }
         if toast != nil { return .toast }
-        if !snap.timers.isEmpty { return .compact }
+        if snap.gesturesRunning && snap.showCamera && handRecent { return .camera }
+        if !snap.errors.isEmpty { return .alert }
+        if !snap.timers.isEmpty || (snap.gesturesRunning && handRecent) { return .compact }
         return .hidden
     }
 
@@ -132,9 +145,11 @@ struct IslandBody: View {
         switch mode {
         // Echter Notch: „Ohren“ liegen im Notch → unsichtbar. Künstlicher: Ohren sichtbar, wie aus dem Rand gewachsen.
         case .hidden: return geometry.artificial ? geometry.notchWidth + 2 * ear : geometry.notchWidth
-        case .compact: return max(geometry.notchWidth, 60) + 2 * 78 + 2 * ear
+        case .compact: return max(geometry.notchWidth, 60) + 2 * 92 + 2 * ear
         case .toast: return max(geometry.notchWidth + 2 * 70, 300) + 2 * ear
-        case .expanded: return 400
+        case .alert: return 380
+        case .camera: return 300
+        case .voice: return 400
         }
     }
 
@@ -155,57 +170,123 @@ struct IslandBody: View {
 
     private var shape: IslandShape { IslandShape(ear: ear, radius: 22) }
 
+    // MARK: Bausteine
+
+    /// Linker Flügel: Geste (wenn eine Hand da ist), sonst der erste Timer.
+    @ViewBuilder private var leftWing: some View {
+        if snap.gesturesRunning && handRecent {
+            Image(systemName: snap.poseSymbol)
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(PaviTheme.accent)
+            Text(snap.poseText).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+        } else if let t = snap.timers.first {
+            Image(systemName: t.paused ? "pause.fill" : (t.isAlarm ? "alarm.fill" : "timer"))
+                .font(.system(size: 12, weight: .semibold)).foregroundStyle(PaviTheme.accent)
+            Text(t.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+        }
+    }
+
+    /// Rechter Flügel: Countdown des ersten Timers.
+    @ViewBuilder private var rightWing: some View {
+        if let t = snap.timers.first {
+            Text(t.time).font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .foregroundStyle(t.paused ? .white.opacity(0.5) : PaviTheme.accentSoft)
+            if snap.timers.count > 1 {
+                Text("+\(snap.timers.count - 1)").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+            }
+        }
+    }
+
+    /// Obere Zeile neben dem Notch (links Kugel, rechts Timer und Pegel).
+    private func header(waves: Bool) -> some View {
+        HStack(spacing: 8) {
+            PaviOrb(state: snap.voiceState).frame(width: 20, height: 20)
+            Spacer()
+            if let t = snap.timers.first {
+                Text(t.time).font(.system(size: 11, weight: .semibold).monospacedDigit()).foregroundStyle(.white.opacity(0.6))
+            }
+            if waves {
+                WaveBars(active: snap.voiceState == .listening || snap.voiceState == .speaking)
+                    .frame(width: 26, height: 12)
+            }
+        }
+        .frame(height: topRow)
+    }
+
+    private func warning(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 7) {
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(PaviTheme.warn)
+            Text(text).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.9)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: Inhalt je Zustand
+
     @ViewBuilder private var content: some View {
         switch mode {
         case .hidden:
             Color.clear.frame(height: geometry.notchHeight)
         case .compact:
             HStack(spacing: 6) {
-                if let t = snap.timers.first {
-                    Image(systemName: t.paused ? "pause.fill" : (t.isAlarm ? "alarm.fill" : "timer"))
-                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(PaviTheme.accent)
-                    Text(t.label).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-                    Spacer(minLength: geometry.notchWidth)
-                    Text(t.time).font(.system(size: 13, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(t.paused ? .white.opacity(0.5) : PaviTheme.accentSoft)
-                    if snap.timers.count > 1 {
-                        Text("+\(snap.timers.count - 1)").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
-                    }
-                }
+                leftWing
+                Spacer(minLength: geometry.notchWidth + 8)
+                rightWing
             }
             .frame(height: topRow)
             .padding(.horizontal, ear + 12)
             .transition(.opacity)
         case .toast:
             VStack(spacing: 0) {
-                HStack {
-                    PaviOrb(state: .waiting).frame(width: 18, height: 18)
-                    Spacer()
-                }
-                .frame(height: topRow)
+                header(waves: false)
                 if let toast {
                     HStack(spacing: 8) {
                         Image(systemName: toast.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(PaviTheme.accent)
                         Text(toast.text).font(.system(size: 13, weight: .medium)).foregroundStyle(.white).lineLimit(1)
                     }
-                    .padding(.bottom, 12)
                     .padding(.top, 2)
+                    .padding(.bottom, 12)
                 }
             }
             .padding(.horizontal, ear + 14)
             .transition(.opacity)
-        case .expanded:
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    PaviOrb(state: snap.voiceState).frame(width: 22, height: 22)
-                    Spacer()
-                    if let t = snap.timers.first {
-                        Text(t.time).font(.system(size: 11, weight: .semibold).monospacedDigit()).foregroundStyle(.white.opacity(0.6))
+        case .alert:
+            VStack(alignment: .leading, spacing: 6) {
+                header(waves: false)
+                ForEach(snap.errors, id: \.self) { warning($0) }
+                    .padding(.bottom, 2)
+            }
+            .padding(.horizontal, ear + 16)
+            .padding(.bottom, 12)
+            .transition(.opacity)
+        case .camera:
+            VStack(spacing: 0) {
+                header(waves: false)
+                ZStack {
+                    camera()
+                    LinearGradient(colors: [PaviTheme.accentDeep.opacity(0.2), .black.opacity(0.3)], startPoint: .top, endPoint: .bottom)
+                    SkeletonView(points: snap.points, pose: snap.twoHandLabel != nil ? .victory : snap.pose, flipped: snap.flipSkeleton)
+                    if !snap.otherPoints.isEmpty {
+                        SkeletonView(points: snap.otherPoints, pose: snap.twoHandLabel != nil ? .victory : nil, flipped: snap.flipSkeleton)
                     }
-                    WaveBars(active: snap.voiceState == .listening || snap.voiceState == .speaking)
-                        .frame(width: 26, height: 12)
                 }
-                .frame(height: topRow)
+                .frame(width: width - 2 * ear - 20, height: (width - 2 * ear - 20) * 0.75)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                HStack(spacing: 7) {
+                    Image(systemName: snap.poseSymbol)
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(PaviTheme.accent)
+                    Text(snap.poseText).font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+                    Spacer()
+                    if snap.disabledGestures > 0 {
+                        Text("\(snap.disabledGestures) aus").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
+                    }
+                }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 9)
+            }
+            .padding(.horizontal, ear + 10)
+            .transition(.opacity)
+        case .voice:
+            VStack(alignment: .leading, spacing: 0) {
+                header(waves: true)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
                         Text(snap.voiceState.status(name: snap.name, voiceEnabled: snap.voiceEnabled))
@@ -226,6 +307,7 @@ struct IslandBody: View {
                     if !snap.response.isEmpty && snap.voiceState != .listening {
                         Text(snap.response).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.85)).lineLimit(4)
                     }
+                    ForEach(snap.errors, id: \.self) { warning($0) }
                 }
                 .padding(.top, 4)
                 .padding(.bottom, 14)

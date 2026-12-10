@@ -36,10 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings, timers: voice.timers,
                                          plugins: plugins, hotspot: hotspot), hotspot: hotspot)
-        if settings.hudVisible { hud.orderFrontRegardless() }
         island = IslandPanel(rootView: IslandView(gestures: gestures, voice: voice, settings: settings, timers: voice.timers,
                                                   plugins: plugins, model: islandModel), model: islandModel)
-        if settings.showIsland { island.orderFrontRegardless() }
         // Kurzer Hinweis in der Island, wenn eine App mit Plugin nach vorne kommt.
         plugins.$frontmost
             .removeDuplicates()
@@ -136,11 +134,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             gestures.errorMessage = settings.gesturesEnabled && !permissions.camera ? "Kamera-Berechtigung fehlt." : nil
         }
         voice.configure(wakeEnabled: settings.voiceEnabled, authorized: permissions.voiceReady)
-        if settings.showIsland != island.isVisible {
-            if settings.showIsland { island.reposition(); island.orderFrontRegardless() } else { island.orderOut(nil) }
+        // Anzeige an (⌃⌥ A): alles in der Island am Notch – oder, wenn die Island aus ist, im HUD oben rechts.
+        let showIsland = settings.hudVisible && settings.showIsland
+        let showHUD = settings.hudVisible && !settings.showIsland
+        if showIsland != island.isVisible {
+            if showIsland { island.reposition(); island.orderFrontRegardless() } else { island.orderOut(nil) }
         }
-        if settings.hudVisible != hud.isVisible {
-            if settings.hudVisible { hud.reposition(); hud.orderFrontRegardless() } else { hud.orderOut(nil) }
+        if showHUD != hud.isVisible {
+            if showHUD { hud.reposition(); hud.orderFrontRegardless() } else { hud.orderOut(nil) }
         }
         if appliedLoginItem != settings.launchAtLogin {
             appliedLoginItem = settings.launchAtLogin
@@ -186,7 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let v = item("Auf „Hey Pavi“ hören", #selector(toggleVoice))
         v.state = settings.voiceEnabled ? .on : .off
         menu.addItem(v)
-        let h = item("HUD anzeigen  (⌃⌥ A)", #selector(toggleHUD))
+        let h = item("Anzeige einblenden  (⌃⌥ A)", #selector(toggleHUD))
         h.state = settings.hudVisible ? .on : .off
         menu.addItem(h)
         let p = item("Kamerabild anzeigen  (⌃⌥ K)", #selector(togglePreview))
