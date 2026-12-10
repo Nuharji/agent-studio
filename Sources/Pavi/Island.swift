@@ -5,22 +5,30 @@ import SwiftUI
 
 // MARK: - Geometrie
 
-/// Wo die Island sitzt: am Notch (wächst aus ihm heraus) oder – ohne Notch – unter der Menüleiste.
+/// Der Notch, aus dem die Island wächst. Hat der Bildschirm keinen (ältere MacBooks, externe Monitore),
+/// zeichnet Pavi einen künstlichen Notch oben in die Mitte der Menüleiste – die Island lebt dann komplett darin.
 struct IslandGeometry: Equatable {
-    var hasNotch: Bool
+    /// true = künstlicher Notch (muss gezeichnet werden, auch wenn die Island ruht).
+    var artificial: Bool = false
     var notchWidth: CGFloat
     var notchHeight: CGFloat
 
-    static let none = IslandGeometry(hasNotch: false, notchWidth: 0, notchHeight: 30)
+    static let artificialWidth: CGFloat = 180
+    static let fallback = IslandGeometry(artificial: true, notchWidth: artificialWidth, notchHeight: 24)
 
     static func of(_ screen: NSScreen) -> IslandGeometry {
         let top = screen.safeAreaInsets.top
-        guard top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea else { return .none }
-        return IslandGeometry(hasNotch: true, notchWidth: screen.frame.width - left.width - right.width + 4, notchHeight: top)
+        if top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            return IslandGeometry(notchWidth: screen.frame.width - left.width - right.width + 4, notchHeight: top)
+        }
+        // Künstlicher Notch so hoch wie die Menüleiste (bei ausgeblendeter Menüleiste die übliche Höhe).
+        let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+        return IslandGeometry(artificial: true, notchWidth: artificialWidth,
+                              notchHeight: menuBar > 10 ? menuBar : max(NSStatusBar.system.thickness, 24))
     }
 
-    /// Bildschirm mit Notch, sonst der Hauptbildschirm.
-    static var screen: NSScreen? { NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main }
+    /// Bildschirm mit Notch, sonst der Bildschirm mit der Menüleiste.
+    static var screen: NSScreen? { NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first }
 }
 
 /// Kurzer Hinweis, der kurz aus der Island herausfährt (z. B. „Blender-Plugin aktiv“).
@@ -31,7 +39,7 @@ struct IslandToast: Equatable {
 }
 
 final class IslandModel: ObservableObject {
-    @Published var geometry = IslandGeometry.none
+    @Published var geometry = IslandGeometry.fallback
     @Published private(set) var toast: IslandToast?
     private var hideWork: DispatchWorkItem?
 
@@ -77,8 +85,8 @@ final class IslandPanel: NSPanel {
         guard let screen = IslandGeometry.screen else { return }
         let g = IslandGeometry.of(screen)
         if model.geometry != g { model.geometry = g }
-        let top = g.hasNotch ? screen.frame.maxY : screen.visibleFrame.maxY - 6
-        setFrame(NSRect(x: screen.frame.midX - Self.size.width / 2, y: top - Self.size.height,
+        // Immer ganz oben am Bildschirmrand – über der Menüleiste, im (echten oder künstlichen) Notch.
+        setFrame(NSRect(x: screen.frame.midX - Self.size.width / 2, y: screen.frame.maxY - Self.size.height,
                         width: Self.size.width, height: Self.size.height), display: true)
     }
 }
@@ -117,12 +125,13 @@ struct IslandBody: View {
         return .hidden
     }
 
-    private var ear: CGFloat { geometry.hasNotch ? 9 : 0 }
-    private var topRow: CGFloat { geometry.hasNotch ? geometry.notchHeight : 30 }
+    private let ear: CGFloat = 9
+    private var topRow: CGFloat { geometry.notchHeight }
 
     private var width: CGFloat {
         switch mode {
-        case .hidden: return geometry.hasNotch ? geometry.notchWidth : 120   // „Ohren“ liegen im Notch → unsichtbar
+        // Echter Notch: „Ohren“ liegen im Notch → unsichtbar. Künstlicher: Ohren sichtbar, wie aus dem Rand gewachsen.
+        case .hidden: return geometry.artificial ? geometry.notchWidth + 2 * ear : geometry.notchWidth
         case .compact: return max(geometry.notchWidth, 60) + 2 * 78 + 2 * ear
         case .toast: return max(geometry.notchWidth + 2 * 70, 300) + 2 * ear
         case .expanded: return 400
@@ -134,10 +143,8 @@ struct IslandBody: View {
             content
                 .frame(width: width, alignment: .top)
                 .background(shape.fill(Color.black))
-                .overlay(shape.stroke(Color.white.opacity(geometry.hasNotch ? 0 : 0.10), lineWidth: 1))
                 .clipShape(shape)
                 .shadow(color: .black.opacity(mode == .hidden ? 0 : 0.35), radius: 16, y: 6)
-                .opacity(mode == .hidden && !geometry.hasNotch ? 0 : 1)
             Spacer(minLength: 0)
         }
         .frame(width: IslandPanel.size.width, height: IslandPanel.size.height, alignment: .top)
@@ -146,12 +153,12 @@ struct IslandBody: View {
         .animation(.spring(response: 0.42, dampingFraction: 0.85), value: snap.transcript.isEmpty)
     }
 
-    private var shape: IslandShape { IslandShape(ear: ear, radius: geometry.hasNotch ? 22 : 18, roundTop: !geometry.hasNotch) }
+    private var shape: IslandShape { IslandShape(ear: ear, radius: 22) }
 
     @ViewBuilder private var content: some View {
         switch mode {
         case .hidden:
-            Color.clear.frame(height: geometry.hasNotch ? geometry.notchHeight : 30)
+            Color.clear.frame(height: geometry.notchHeight)
         case .compact:
             HStack(spacing: 6) {
                 if let t = snap.timers.first {
@@ -182,7 +189,7 @@ struct IslandBody: View {
                         Text(toast.text).font(.system(size: 13, weight: .medium)).foregroundStyle(.white).lineLimit(1)
                     }
                     .padding(.bottom, 12)
-                    .padding(.top, geometry.hasNotch ? 2 : 0)
+                    .padding(.top, 2)
                 }
             }
             .padding(.horizontal, ear + 14)
@@ -191,10 +198,6 @@ struct IslandBody: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     PaviOrb(state: snap.voiceState).frame(width: 22, height: 22)
-                    if !geometry.hasNotch {
-                        Text(snap.voiceState.status(name: snap.name, voiceEnabled: snap.voiceEnabled))
-                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(PaviTheme.accentSoft)
-                    }
                     Spacer()
                     if let t = snap.timers.first {
                         Text(t.time).font(.system(size: 11, weight: .semibold).monospacedDigit()).foregroundStyle(.white.opacity(0.6))
@@ -204,16 +207,14 @@ struct IslandBody: View {
                 }
                 .frame(height: topRow)
                 VStack(alignment: .leading, spacing: 5) {
-                    if geometry.hasNotch {
-                        HStack(spacing: 6) {
-                            Text(snap.voiceState.status(name: snap.name, voiceEnabled: snap.voiceEnabled))
-                                .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(PaviTheme.accentSoft)
-                            if let plugin = snap.plugin {
-                                Text(plugin).font(.system(size: 9.5, weight: .semibold))
-                                    .padding(.horizontal, 6).padding(.vertical, 1.5)
-                                    .background(Capsule().fill(PaviTheme.accent.opacity(0.25)))
-                                    .foregroundStyle(PaviTheme.accentSoft)
-                            }
+                    HStack(spacing: 6) {
+                        Text(snap.voiceState.status(name: snap.name, voiceEnabled: snap.voiceEnabled))
+                            .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(PaviTheme.accentSoft)
+                        if let plugin = snap.plugin {
+                            Text(plugin).font(.system(size: 9.5, weight: .semibold))
+                                .padding(.horizontal, 6).padding(.vertical, 1.5)
+                                .background(Capsule().fill(PaviTheme.accent.opacity(0.25)))
+                                .foregroundStyle(PaviTheme.accentSoft)
                         }
                     }
                     if !snap.transcript.isEmpty {
@@ -240,10 +241,8 @@ struct IslandBody: View {
 struct IslandShape: Shape {
     var ear: CGFloat
     var radius: CGFloat
-    var roundTop: Bool
 
     func path(in rect: CGRect) -> Path {
-        if roundTop { return Path(roundedRect: rect, cornerRadius: min(radius, rect.height / 2), style: .continuous) }
         let w = rect.width, h = rect.height
         let r = min(radius, (h - ear) / 2, (w - 2 * ear) / 2)
         var p = Path()

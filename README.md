@@ -8,7 +8,7 @@ Pavi ist eine Menüleisten-App für macOS. Damit bedienst du den Mac mit **Handg
 
 Wie der Auftrag entstanden ist, steht in [PROMPT.md](PROMPT.md).
 
-![Oben: Dynamic Island mit Timer, Plugin-Hinweis und Antwort. Unten: HUD bereit, Klick-Geste beim Zuhören, Antwort](docs/hud-vorschau.png)
+![Oben: Dynamic Island mit Timer, künstlicher Notch in Ruhe, Plugin-Hinweis und Antwort. Unten: HUD bereit, Klick-Geste beim Zuhören, Antwort](docs/hud-vorschau.png)
 
 Das HUD oben rechts besteht aus dunklen, abgerundeten Karten mit Himmelblau als Akzent. Die blaue Kugel links oben zeigt, was Pavi gerade tut:
 - ruhiges Atmen: wartet auf „Hey Pavi“
@@ -16,7 +16,7 @@ Das HUD oben rechts besteht aus dunklen, abgerundeten Karten mit Himmelblau als 
 - kreisender Lichtbogen: denkt nach
 - kräftiges Pulsieren: spricht
 
-**Dynamic Island:** Am Notch wächst eine schwarze Island aus dem Bildschirmrand, wie beim iPhone. Hört Pavi zu, denkt nach oder antwortet, klappt sie auf und zeigt Gesagtes und Antwort. Läuft ein Timer, steht der Countdown links und rechts neben dem Notch. Kommt eine App mit Plugin nach vorne, erscheint kurz ein Hinweis (z. B. „Blender-Plugin aktiv“). Ohne Notch sitzt die Island unter der Menüleiste. Ist sie an, zeigt das HUD Sprache und Timer nicht doppelt. Ein- und ausschalten: *Einstellungen → Allgemein → Dynamic Island*.
+**Dynamic Island:** Am Notch wächst eine schwarze Island aus dem Bildschirmrand, wie beim iPhone. Hört Pavi zu, denkt nach oder antwortet, klappt sie auf und zeigt Gesagtes und Antwort. Läuft ein Timer, steht der Countdown links und rechts neben dem Notch. Kommt eine App mit Plugin nach vorne, erscheint kurz ein Hinweis (z. B. „Blender-Plugin aktiv“). Hat dein Mac keinen Notch (ältere MacBooks, externe Monitore), zeichnet Pavi oben in der Mitte der Menüleiste einen künstlichen Notch, und die Island lebt komplett darin. Er ist so hoch wie die Menüleiste und 180 Punkte breit; Klicks gehen durch ihn hindurch. Bei vielen Menüpunkten kann er die mittleren verdecken, weil macOS ihn nicht kennt. Ist sie an, zeigt das HUD Sprache und Timer nicht doppelt. Ein- und ausschalten: *Einstellungen → Allgemein → Dynamic Island*.
 
 **Ansprache:** Pavi spricht dich mit deinem Namen an, sowohl in Claudes Antworten als auch in seinen eigenen Sätzen. Standardmäßig nimmt Pavi deinen Vornamen aus dem macOS-Benutzerkonto. Ändern kannst du ihn unter *Einstellungen → Sprache → Ansprache*.
 

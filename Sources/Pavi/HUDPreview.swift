@@ -38,7 +38,7 @@ func renderHUDPreview(to path: String) {
 
     let fakeCamera = LinearGradient(colors: [Color(white: 0.16), Color(white: 0.07)], startPoint: .top, endPoint: .bottom)
     let name = AppSettings.shared.trimmedName
-    let notch = IslandGeometry(hasNotch: true, notchWidth: 190, notchHeight: 32)
+    let notch = IslandGeometry(notchWidth: 190, notchHeight: 32)
     func island(_ s: HUDSnapshot, toast: IslandToast? = nil) -> some View {
         IslandBody(snap: s, geometry: notch, toast: toast)
             .frame(height: 150, alignment: .top)
@@ -54,6 +54,12 @@ func renderHUDPreview(to path: String) {
             s.timers = [HUDTimer(id: UUID(), time: "9:42", label: "Die Wäsche", isAlarm: false)]
             return s
         }())
+        // Künstlicher Notch (Mac ohne Notch) in Ruhe
+        IslandBody(snap: snap(.waiting, pose: nil, pinch: false),
+                   geometry: IslandGeometry(artificial: true, notchWidth: IslandGeometry.artificialWidth, notchHeight: 24), toast: nil)
+            .frame(width: 300, height: 150, alignment: .top)
+            .clipped()
+            .background(alignment: .top) { Color(white: 0.85).opacity(0.35).frame(height: 24) }
         island(snap(.waiting, pose: nil, pinch: false), toast: IslandToast(symbol: "puzzlepiece.extension.fill", text: "Blender-Plugin aktiv"))
         island({
             var s = snap(.speaking, pose: nil, pinch: false, transcript: "Wie wird das Wetter morgen",
