@@ -59,6 +59,7 @@ func renderHUDPreview(to path: String) {
     let islands = VStack(alignment: .leading, spacing: 0) {
         HStack(alignment: .top, spacing: 16) {
             island(snap(.waiting, pose: nil, pinch: false), geometry: fakeNotch, height: 90)
+            island(snap(.waiting, pose: nil, pinch: false), height: 90)   // echter Notch in Ruhe
             island(withTimer, height: 90)
             island({ var s = withTimer; s.showCamera = false; return s }(), hand: true, height: 90)   // Hand da, Kamerabild aus
         }

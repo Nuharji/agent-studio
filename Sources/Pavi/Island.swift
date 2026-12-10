@@ -139,12 +139,14 @@ struct IslandBody<Camera: View>: View {
     }
 
     private let ear: CGFloat = 9
+    private let restWing: CGFloat = 30
     private var topRow: CGFloat { geometry.notchHeight }
 
     private var width: CGFloat {
         switch mode {
         // Echter Notch: „Ohren“ liegen im Notch → unsichtbar. Künstlicher: Ohren sichtbar, wie aus dem Rand gewachsen.
-        case .hidden: return geometry.artificial ? geometry.notchWidth + 2 * ear : geometry.notchWidth
+        // Ruhe: Echter Notch bekommt kleine Flügel (Pavi-Kugel links, Pegel rechts); der künstliche trägt Pavi in sich.
+        case .hidden: return geometry.artificial ? geometry.notchWidth + 2 * ear : geometry.notchWidth + 2 * restWing + 2 * ear
         case .compact: return max(geometry.notchWidth, 60) + 2 * 92 + 2 * ear
         case .toast: return max(geometry.notchWidth + 2 * 100, 340) + 2 * ear
         case .alert: return 380
@@ -159,10 +161,8 @@ struct IslandBody<Camera: View>: View {
                 .frame(width: width, alignment: .top)
                 .background(background)
                 .clipShape(shape)
-                // Leuchtender blauer Rand – oben unsichtbar, damit die Island nahtlos in den Notch übergeht.
-                .overlay(shape.stroke(LinearGradient(colors: [.clear, PaviTheme.accent.opacity(0.18), PaviTheme.accent.opacity(0.65)],
-                                                     startPoint: .top, endPoint: .bottom), lineWidth: 1.2)
-                    .opacity(mode == .hidden ? 0 : 1))
+                // Leuchtender blauer Rand mit umlaufendem Lichtpunkt – oben unsichtbar, damit die Island nahtlos in den Notch übergeht.
+                .overlay(PaviRim(shape: shape, intensity: mode == .hidden ? 0.45 : 1, speed: rimSpeed))
                 .shadow(color: PaviTheme.accent.opacity(glow), radius: 18, y: 4)
                 .shadow(color: .black.opacity(mode == .hidden ? 0 : 0.35), radius: 16, y: 6)
             // In Ruhe: atmender Lichtstreifen unter dem Notch – Pavi wartet auf „Hey Pavi“.
@@ -184,18 +184,33 @@ struct IslandBody<Camera: View>: View {
         ZStack {
             Color.black
             Group {
-                LinearGradient(colors: [.black, Color(red: 0.02, green: 0.06, blue: 0.15)], startPoint: .top, endPoint: .bottom)
-                RadialGradient(colors: [PaviTheme.accent.opacity(0.28), .clear],
+                LinearGradient(colors: [.black, Color(red: 0.02, green: 0.07, blue: 0.19)], startPoint: .top, endPoint: .bottom)
+                PaviGrid().opacity(0.5)
+                RadialGradient(colors: [PaviTheme.accent.opacity(0.32), .clear],
                                center: UnitPoint(x: 0.08, y: 0.05), startRadius: 0, endRadius: 170)
+                RadialGradient(colors: [PaviTheme.accentDeep.opacity(0.22), .clear],
+                               center: UnitPoint(x: 0.95, y: 0.1), startRadius: 0, endRadius: 150)
+                // Blaues Licht, das von unten in die Island strahlt.
+                LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: PaviTheme.accentDeep.opacity(0.28), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
             }
             .opacity(mode == .hidden ? 0 : 1)
+        }
+    }
+
+    /// Wie schnell das Licht um den Rand läuft: beim Denken flink, in Ruhe gemächlich.
+    private var rimSpeed: Double {
+        switch snap.voiceState {
+        case .thinking: return 220
+        case .listening, .speaking: return 140
+        default: return mode == .hidden ? 45 : 80
         }
     }
 
     /// Stärke des blauen Scheins um die Island.
     private var glow: Double {
         switch mode {
-        case .hidden: return 0
+        case .hidden: return 0.12
         case .voice: return snap.voiceState == .thinking ? 0.35 : 0.5
         default: return 0.25
         }
@@ -247,6 +262,8 @@ struct IslandBody<Camera: View>: View {
                 WaveBars(active: snap.voiceState == .listening || snap.voiceState == .speaking)
                     .frame(width: 22, height: 11)
             }
+            // Wenig Platz (z. B. Kamerabild): „Pavi“ klein rechts neben dem Notch.
+            if sideSpace < 80 && sideSpace >= 36 && !waves && snap.timers.isEmpty { PaviWordmark(size: 11) }
         }
         .frame(height: topRow)
     }
@@ -263,12 +280,29 @@ struct IslandBody<Camera: View>: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case .hidden:
-            Color.clear.frame(height: geometry.notchHeight)
+            if geometry.artificial {
+                // Künstlicher Notch: Pavi wohnt sichtbar darin.
+                HStack(spacing: 6) {
+                    PaviOrb(state: snap.voiceState).frame(width: 15, height: 15)
+                    PaviWordmark(size: 12)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: geometry.notchHeight)
+            } else {
+                HStack(spacing: 0) {
+                    PaviOrb(state: snap.voiceState).frame(width: 16, height: 16)
+                    Spacer(minLength: geometry.notchWidth)
+                    WaveBars(active: false).frame(width: 14, height: 9)
+                }
+                .frame(height: geometry.notchHeight)
+                .padding(.horizontal, ear + 7)
+            }
         case .compact:
             HStack(spacing: 6) {
+                PaviOrb(state: snap.voiceState).frame(width: 16, height: 16)
                 leftWing
                 Spacer(minLength: geometry.notchWidth + 8)
-                rightWing
+                if snap.timers.isEmpty { PaviWordmark(size: 13) } else { rightWing }
             }
             .frame(height: topRow)
             .padding(.horizontal, ear + 12)
@@ -278,7 +312,10 @@ struct IslandBody<Camera: View>: View {
                 header(waves: false)
                 if let toast {
                     HStack(spacing: 8) {
-                        Image(systemName: toast.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(PaviTheme.accent)
+                        Image(systemName: toast.symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(PaviTheme.gradient))
+                            .shadow(color: PaviTheme.accent.opacity(0.8), radius: 6)
                         Text(toast.text).font(.system(size: 13, weight: .medium)).foregroundStyle(.white).lineLimit(1)
                     }
                     .padding(.top, 2)
@@ -309,6 +346,19 @@ struct IslandBody<Camera: View>: View {
                 }
                 .frame(width: width - 2 * ear - 20, height: (width - 2 * ear - 20) * 0.75)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(PaviTheme.accent.opacity(0.45), lineWidth: 1))
+                .overlay(PaviCorners().padding(7))
+                .overlay(alignment: .topLeading) {
+                    HStack(spacing: 4) {
+                        Circle().fill(PaviTheme.accent).frame(width: 5, height: 5).shadow(color: PaviTheme.accent, radius: 3)
+                        Text("PAVI VISION").font(.system(size: 8.5, weight: .heavy, design: .rounded)).tracking(1.2)
+                            .foregroundStyle(PaviTheme.accentSoft)
+                    }
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(Capsule().fill(.black.opacity(0.55)))
+                    .padding(14)
+                }
+                .shadow(color: PaviTheme.accent.opacity(0.35), radius: 8)
                 HStack(spacing: 7) {
                     Image(systemName: snap.poseSymbol)
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(PaviTheme.accent)
@@ -416,6 +466,79 @@ struct PaviWave: View {
                 }
             }
         }
+    }
+}
+
+/// Blauer Rand der Island mit einem Lichtpunkt, der ständig darum herumläuft – Pavis Erkennungszeichen.
+struct PaviRim: View {
+    let shape: IslandShape
+    var intensity: Double = 1
+    /// Grad pro Sekunde.
+    var speed: Double = 80
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { tl in
+            let angle = Angle(degrees: (tl.date.timeIntervalSinceReferenceDate * speed).truncatingRemainder(dividingBy: 360))
+            let sweep = AngularGradient(stops: [
+                .init(color: .clear, location: 0), .init(color: .clear, location: 0.32),
+                .init(color: PaviTheme.accent, location: 0.44), .init(color: .white, location: 0.5),
+                .init(color: PaviTheme.accent, location: 0.56), .init(color: .clear, location: 0.68),
+                .init(color: .clear, location: 1),
+            ], center: .center, angle: angle)
+            ZStack {
+                shape.stroke(LinearGradient(colors: [PaviTheme.accent.opacity(0.25), PaviTheme.accent.opacity(0.75)],
+                                            startPoint: .top, endPoint: .bottom), lineWidth: 1.2)
+                shape.stroke(sweep, lineWidth: 3).blur(radius: 3)
+                shape.stroke(sweep, lineWidth: 1.4)
+            }
+            .opacity(intensity)
+            // Oben ausblenden: dort geht die Island in den Bildschirmrand über.
+            .mask(VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                Color.white
+            })
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Feines Punktraster im Hintergrund – technisch, aber leise.
+struct PaviGrid: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let step: CGFloat = 9
+            var y: CGFloat = step / 2
+            while y < size.height {
+                var x: CGFloat = step / 2
+                while x < size.width {
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - 0.6, y: y - 0.6, width: 1.2, height: 1.2)),
+                             with: .color(PaviTheme.accent.opacity(0.10 + 0.10 * Double(y / size.height))))
+                    x += step
+                }
+                y += step
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Blaue Zielecken über dem Kamerabild.
+struct PaviCorners: View {
+    var length: CGFloat = 14
+    var body: some View {
+        Canvas { ctx, size in
+            let l = length, w = size.width, h = size.height
+            var p = Path()
+            p.move(to: CGPoint(x: 0, y: l)); p.addLine(to: .zero); p.addLine(to: CGPoint(x: l, y: 0))
+            p.move(to: CGPoint(x: w - l, y: 0)); p.addLine(to: CGPoint(x: w, y: 0)); p.addLine(to: CGPoint(x: w, y: l))
+            p.move(to: CGPoint(x: w, y: h - l)); p.addLine(to: CGPoint(x: w, y: h)); p.addLine(to: CGPoint(x: w - l, y: h))
+            p.move(to: CGPoint(x: l, y: h)); p.addLine(to: CGPoint(x: 0, y: h)); p.addLine(to: CGPoint(x: 0, y: h - l))
+            var glow = ctx
+            glow.addFilter(.blur(radius: 2.5))
+            glow.stroke(p, with: .color(PaviTheme.accent), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            ctx.stroke(p, with: .color(PaviTheme.accentSoft), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+        }
+        .allowsHitTesting(false)
     }
 }
 
