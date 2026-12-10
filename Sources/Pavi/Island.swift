@@ -109,7 +109,7 @@ struct IslandView: View {
         if snap.handVisible || snap.twoHandLabel != nil { model.handSeenAt = Date() }
         return IslandBody(snap: snap, geometry: model.geometry, toast: model.toast,
                           handRecent: Date().timeIntervalSince(model.handSeenAt) < 1.2) {
-            CameraPreview(session: gestures.tracker.session, mirrored: settings.mirrorPreview)
+            CameraPreview(feed: gestures.tracker.feed, mirrored: settings.mirrorPreview)
         }
     }
 }

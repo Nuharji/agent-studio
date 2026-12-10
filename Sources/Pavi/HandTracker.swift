@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import PaviCore
 import QuartzCore
 import Vision
@@ -7,6 +8,9 @@ import Vision
 final class HandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
     let queue = DispatchQueue(label: "pavi.camera", qos: .userInteractive)
+    /// Kamerabild für die Anzeige – aus denselben Bildern, die Vision bekommt.
+    let feed = CameraFeed()
+    private var frameCount = 0
 
     /// Wird auf `queue` aufgerufen.
     var onFrame: ((HandFrame?, [HandFrame], Double) -> Void)?
@@ -159,6 +163,8 @@ final class HandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate 
         let width = CGFloat(CVPixelBufferGetWidth(pixelBuffer))
         let height = CGFloat(CVPixelBufferGetHeight(pixelBuffer))
         bufferSize = "\(Int(width))×\(Int(height))"
+        frameCount &+= 1
+        if frameCount % 2 == 0 { feed.push(pixelBuffer) }   // 15 Bilder/s reichen für die Anzeige
 
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .up, options: [:])
         let visionStart = CACurrentMediaTime()
@@ -210,4 +216,43 @@ final class HandTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate 
 
 private extension Array {
     subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}
+
+/// Liefert das Kamerabild an die Anzeige (Island, HUD, Kalibrierung).
+/// Bewusst ohne eigene AVCaptureVideoPreviewLayer: Jede neue Vorschau-Ebene baut die Kamera-Sitzung neu auf –
+/// die Kamera stockt, setzt ihr Format zurück und lieferte danach zum Teil gar keine Bilder mehr an Vision.
+final class CameraFeed: ObservableObject {
+    @Published private(set) var image: CGImage?
+    private let lock = NSLock()
+    private var viewers = 0
+    private var pending = false
+    private let context = CIContext(options: [.cacheIntermediates: false])
+    /// Breite des Anzeigebilds in Pixeln.
+    private let width: CGFloat = 520
+
+    /// Auf dem Main-Thread: eine Ansicht zeigt das Bild bzw. nicht mehr.
+    func attach() { lock.withLock { viewers += 1 } }
+    func detach() {
+        let none = lock.withLock { viewers = max(0, viewers - 1); return viewers == 0 }
+        if none { image = nil }
+    }
+
+    /// Auf der Kamera-Queue.
+    func push(_ buffer: CVPixelBuffer) {
+        let go = lock.withLock { () -> Bool in
+            guard viewers > 0, !pending else { return false }
+            pending = true
+            return true
+        }
+        guard go else { return }
+        let ci = CIImage(cvPixelBuffer: buffer)
+        let scale = min(1, width / max(ci.extent.width, 1))
+        let cg = context.createCGImage(ci.transformed(by: CGAffineTransform(scaleX: scale, y: scale)),
+                                       from: CGRect(x: 0, y: 0, width: (ci.extent.width * scale).rounded(),
+                                                    height: (ci.extent.height * scale).rounded()))
+        DispatchQueue.main.async {
+            self.lock.withLock { self.pending = false }
+            if let cg, self.lock.withLock({ self.viewers > 0 }) { self.image = cg }
+        }
+    }
 }

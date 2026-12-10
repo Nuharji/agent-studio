@@ -175,7 +175,7 @@ struct CalibrationView: View {
     private var camera: some View {
         ZStack {
             Color.black
-            CameraPreview(session: gestures.tracker.session, mirrored: true)
+            CameraPreview(feed: gestures.tracker.feed, mirrored: true)
             // Vorschau wie ein Spiegel; die Punkte entsprechend drehen.
             SkeletonView(points: gestures.points, pose: model.livePose, flipped: !settings.mirrorCamera)
             if case .step = model.phase, model.countdown > 0 {

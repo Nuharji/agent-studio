@@ -199,7 +199,7 @@ struct HUDView: View {
 
     var body: some View {
         HUDBody(snap: HUDSnapshot.live(gestures: gestures, voice: voice, settings: settings, timers: timers, plugins: plugins)) {
-            CameraPreview(session: gestures.tracker.session, mirrored: settings.mirrorPreview)
+            CameraPreview(feed: gestures.tracker.feed, mirrored: settings.mirrorPreview)
         }
         .onPreferenceChange(HotspotKey.self) { rects in hotspot.rects = rects }
     }
@@ -543,32 +543,26 @@ struct WaveBars: View {
 // MARK: - Kamera
 
 /// Live-Kamerabild in echten Farben.
-struct CameraPreview: NSViewRepresentable {
-    let session: AVCaptureSession
+struct CameraPreview: View {
+    @ObservedObject var feed: CameraFeed
     let mirrored: Bool
 
-    final class PreviewView: NSView {
-        let previewLayer = AVCaptureVideoPreviewLayer()
-        override init(frame: NSRect) {
-            super.init(frame: frame)
-            wantsLayer = true
-            previewLayer.videoGravity = .resizeAspectFill
-            layer = previewLayer
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black
+                if let img = feed.image {
+                    Image(decorative: img, scale: 1)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .scaleEffect(x: mirrored ? -1 : 1, y: 1)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                }
+            }
         }
-        required init?(coder: NSCoder) { fatalError() }
-    }
-
-    func makeNSView(context: Context) -> PreviewView {
-        let v = PreviewView()
-        v.previewLayer.session = session
-        return v
-    }
-
-    func updateNSView(_ v: PreviewView, context: Context) {
-        if let c = v.previewLayer.connection, c.isVideoMirroringSupported {
-            c.automaticallyAdjustsVideoMirroring = false
-            c.isVideoMirrored = mirrored
-        }
+        .onAppear { feed.attach() }
+        .onDisappear { feed.detach() }
     }
 }
 
