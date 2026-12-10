@@ -37,6 +37,7 @@ final class VoiceAssistant: ObservableObject {
     var onCalibrate: (() -> Void)?
 
     private let settings: AppSettings
+    private let plugins = PluginManager.shared
     private let listener = SpeechListener()
     private let speaker = Speaker()
     private let claude = ClaudeRunner()
@@ -395,6 +396,10 @@ final class VoiceAssistant: ObservableObject {
             askClaude("Führe jetzt meine Routine „\(routine.name)“ aus:\n\(routine.instructions)")
             return
         }
+        if let (match, plugin) = plugins.match(text) {
+            runPlugin(match, plugin)
+            return
+        }
         handle(CommandParser.parse(text))
     }
 
@@ -661,6 +666,27 @@ final class VoiceAssistant: ObservableObject {
         }
     }
 
+    /// Plugin-Befehl: sofort ausführen, kurz bestätigen (nur bei `speak` auch laut).
+    private func runPlugin(_ match: PluginMatcher.Match, _ plugin: PluginManager.Loaded) {
+        activity = plugin.manifest.name
+        plugins.run(match, in: plugin) { [weak self] error in
+            guard let self else { return }
+            if let error {
+                self.reply("Das hat in \(plugin.manifest.name) nicht geklappt: \(error)")
+                return
+            }
+            let text = match.command.reply ?? "Erledigt"
+            if match.command.speak == true {
+                self.reply(text)
+            } else {
+                self.response = text
+                self.activity = plugin.manifest.name
+                self.commitHistory()
+                self.goIdle()
+            }
+        }
+    }
+
     private func askClaude(_ text: String, extraDir: String? = nil) {
         guard let exe = ClaudeRunner.locate(custom: settings.claudePath) else {
             errorMessage = ClaudeRunner.RunnerError.notFound.localizedDescription
@@ -686,6 +712,12 @@ final class VoiceAssistant: ObservableObject {
                                         allowedTools: tools, fullAccess: settings.claudeFullAccess,
                                         userName: settings.trimmedName, memories: memory.texts)
         if let extraDir { opts.extraDirs = [extraDir] }
+        opts.pluginContext = plugins.claudeContext()
+        opts.mcpConfig = plugins.mcpConfigPath()
+        let extraTools = plugins.claudeTools()
+        if !extraTools.isEmpty && !settings.claudeFullAccess {
+            opts.allowedTools += (opts.allowedTools.isEmpty ? "" : ",") + extraTools.joined(separator: ",")
+        }
         claude.ask(text, options: opts, onEvent: { [weak self] event in
             guard let self, gen == self.askGeneration else { return }
             switch event {

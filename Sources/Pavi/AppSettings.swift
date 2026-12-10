@@ -9,10 +9,10 @@ final class AppSettings: ObservableObject {
     // Gesten
     @Published var gesturesEnabled: Bool { didSet { d.set(gesturesEnabled, forKey: "gesturesEnabled") } }
     @Published var showPreview: Bool { didSet { d.set(showPreview, forKey: "showPreview") } }
-    /// Pavis Gesicht im HUD statt des abstrakten Kerns.
-    @Published var showAvatar: Bool { didSet { d.set(showAvatar, forKey: "showAvatar") } }
     /// Ganzes HUD sichtbar (⌃⌥ A, „HUD ausblenden“, ✕ im HUD).
     @Published var hudVisible: Bool { didSet { d.set(hudVisible, forKey: "hudVisible") } }
+    /// Dynamic Island am Notch (Sprache, Timer, Hinweise).
+    @Published var showIsland: Bool { didSet { d.set(showIsland, forKey: "showIsland") } }
     /// Für die Gestenerkennung: Hand nach rechts → Zeiger nach rechts (bei normalen Webcams an).
     @Published var mirrorCamera: Bool { didSet { d.set(mirrorCamera, forKey: "mirrorCamera") } }
     /// Nur Anzeige: Kamerabild wie ein Spiegel zeigen.
@@ -119,8 +119,8 @@ final class AppSettings: ObservableObject {
 
         gesturesEnabled = bool("gesturesEnabled", true)
         showPreview = bool("showPreview", true)
-        showAvatar = bool("showAvatar", true)
         hudVisible = bool("hudVisible", true)
+        showIsland = bool("showIsland", true)
         mirrorCamera = bool("mirrorCamera", true)
         mirrorPreview = bool("mirrorPreview", false)
         activeArea = dbl("activeArea", 0.45)

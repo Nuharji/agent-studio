@@ -38,17 +38,45 @@ func renderHUDPreview(to path: String) {
 
     let fakeCamera = LinearGradient(colors: [Color(white: 0.16), Color(white: 0.07)], startPoint: .top, endPoint: .bottom)
     let name = AppSettings.shared.trimmedName
-    let views = HStack(alignment: .top, spacing: 24) {
+    let notch = IslandGeometry(hasNotch: true, notchWidth: 190, notchHeight: 32)
+    func island(_ s: HUDSnapshot, toast: IslandToast? = nil) -> some View {
+        IslandBody(snap: s, geometry: notch, toast: toast)
+            .frame(height: 150, alignment: .top)
+            .clipped()
+            .background(alignment: .top) {
+                // angedeutete Menüleiste
+                Color(white: 0.85).opacity(0.35).frame(height: 32)
+            }
+    }
+    let islands = HStack(alignment: .top, spacing: 16) {
+        island({
+            var s = snap(.waiting, pose: nil, pinch: false)
+            s.timers = [HUDTimer(id: UUID(), time: "9:42", label: "Die Wäsche", isAlarm: false)]
+            return s
+        }())
+        island(snap(.waiting, pose: nil, pinch: false), toast: IslandToast(symbol: "puzzlepiece.extension.fill", text: "Blender-Plugin aktiv"))
+        island({
+            var s = snap(.speaking, pose: nil, pinch: false, transcript: "Wie wird das Wetter morgen",
+                         response: "Morgen wird es sonnig bei bis zu zwölf Grad, \(name).")
+            s.plugin = "Blender"
+            return s
+        }())
+    }
+    let hudRow = HStack(alignment: .top, spacing: 24) {
         HUDBody(snap: {
             var s = snap(.waiting, pose: .pointer, pinch: false)
-            s.timers = [HUDTimer(id: UUID(), time: "9:42", label: "DIE WÄSCHE", isAlarm: false),
-                        HUDTimer(id: UUID(), time: "7 UHR 30", label: "WECKER", isAlarm: true)]
+            s.timers = [HUDTimer(id: UUID(), time: "9:42", label: "Die Wäsche", isAlarm: false),
+                        HUDTimer(id: UUID(), time: "7:30", label: "Wecker", isAlarm: true)]
             return s
         }()) { fakeCamera }
         HUDBody(snap: snap(.listening, pose: .pinchIndex, pinch: true, transcript: "Wie wird das Wetter morgen")) { fakeCamera }
         HUDBody(snap: snap(.speaking, pose: nil, pinch: false, transcript: "Wie wird das Wetter morgen",
                            response: "Morgen wird es sonnig bei bis zu zwölf Grad, \(name).",
                            errors: ["Bedienungshilfen-Berechtigung fehlt – Pavi kann die Maus noch nicht steuern."])) { fakeCamera }
+    }
+    let views = VStack(alignment: .leading, spacing: 8) {
+        islands
+        hudRow
     }
     .padding(24)
     .background(LinearGradient(colors: [Color(red: 0.20, green: 0.24, blue: 0.32), Color(red: 0.42, green: 0.36, blue: 0.40)],

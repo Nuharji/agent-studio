@@ -8,13 +8,15 @@ Pavi ist eine Menüleisten-App für macOS. Damit bedienst du den Mac mit **Handg
 
 Wie der Auftrag entstanden ist, steht in [PROMPT.md](PROMPT.md).
 
-![HUD: bereit, Klick-Geste beim Zuhören, Antwort](docs/hud-vorschau.png)
+![Oben: Dynamic Island mit Timer, Plugin-Hinweis und Antwort. Unten: HUD bereit, Klick-Geste beim Zuhören, Antwort](docs/hud-vorschau.png)
 
-Das HUD oben rechts ist türkis-grün und kantig gestaltet. Der Kern rechts oben zeigt, was Pavi gerade tut:
-- ruhiges Pulsieren: wartet auf „Hey Pavi“
-- Wellen: hört zu
-- schnell drehende Segmente: denkt nach
+Das HUD oben rechts besteht aus dunklen, abgerundeten Karten mit Himmelblau als Akzent. Die blaue Kugel links oben zeigt, was Pavi gerade tut:
+- ruhiges Atmen: wartet auf „Hey Pavi“
+- Ringe nach außen: hört zu
+- kreisender Lichtbogen: denkt nach
 - kräftiges Pulsieren: spricht
+
+**Dynamic Island:** Am Notch wächst eine schwarze Island aus dem Bildschirmrand, wie beim iPhone. Hört Pavi zu, denkt nach oder antwortet, klappt sie auf und zeigt Gesagtes und Antwort. Läuft ein Timer, steht der Countdown links und rechts neben dem Notch. Kommt eine App mit Plugin nach vorne, erscheint kurz ein Hinweis (z. B. „Blender-Plugin aktiv“). Ohne Notch sitzt die Island unter der Menüleiste. Ist sie an, zeigt das HUD Sprache und Timer nicht doppelt. Ein- und ausschalten: *Einstellungen → Allgemein → Dynamic Island*.
 
 **Ansprache:** Pavi spricht dich mit deinem Namen an, sowohl in Claudes Antworten als auch in seinen eigenen Sätzen. Standardmäßig nimmt Pavi deinen Vornamen aus dem macOS-Benutzerkonto. Ändern kannst du ihn unter *Einstellungen → Sprache → Ansprache*.
 
@@ -69,27 +71,9 @@ Halte die Hand etwa 40–70 cm vor die Kamera, mit der Handfläche zur Kamera.
 2. Zieh sie auseinander.
 3. Schieb sie wieder ineinander.
 
-Danach öffnet Pavi die Website, die du unter *Einstellungen → Gesten → ✌️✌️ Website-Geste* einträgst, z. B. `youtube.com`; `https://` ergänzt Pavi selbst. Jeder Schritt muss innerhalb von 2 Sekunden kommen. Im HUD siehst du beide Hände und den Fortschritt (BEREIT → 1/3 → 2/3 → WEBSITE ↗). Solange die Geste läuft, pausiert die Ein-Hand-Steuerung, damit ✌️ nicht scrollt. Pavi sucht nur dann nach zwei Händen, wenn eine Website eingetragen ist und die Geste im ✋-Menü eingeschaltet ist; sonst kostet das unnötig Rechenzeit.
+Danach öffnet Pavi die Website, die du unter *Einstellungen → Gesten → ✌️✌️ Website-Geste* einträgst, z. B. `youtube.com`; `https://` ergänzt Pavi selbst. Jeder Schritt muss innerhalb von 2 Sekunden kommen. Im HUD siehst du beide Hände und den Fortschritt (Bereit → 1/3 → 2/3 → Website ↗). Solange die Geste läuft, pausiert die Ein-Hand-Steuerung, damit ✌️ nicht scrollt. Pavi sucht nur dann nach zwei Händen, wenn eine Website eingetragen ist und die Geste im ✋-Menü eingeschaltet ist; sonst kostet das unnötig Rechenzeit.
 
 **Gesten kalibrieren:** Jede Hand ist anders. Unter ✋-Menü → *Gesten kalibrieren …* (oder *Einstellungen → Gesten → Kalibrieren …*, oder „Hey Pavi, kalibrieren“) misst Pavi deine Hand in vier Haltungen: offene Hand, Faust, Klick-Geste und Telefon-Geste. Pro Haltung hast du drei Sekunden Zeit, dann kurz still halten. Danach siehst du live, welche Geste Pavi mit den neuen Werten erkennt, und kannst sie übernehmen. Während der Kalibrierung steuert Pavi die Maus nicht. „Kalibrierung zurücksetzen“ stellt die Standardwerte wieder her.
-
-**Pavis Gesicht:** Oben im HUD sitzt Pavis Avatar, ein Anime-Katzenmädchen. Das Bild wurde lokal mit **Draw Things** (Modell Z-Image Turbo) erzeugt. Es gibt drei Bilder: normal mit Katzenmund, sprechend und mit geschlossenen Augen. Pavi wechselt zwischen ihnen hin und her:
-- **immer:** blinzelt etwa alle 4 Sekunden und atmet leicht
-- **bereit:** neigt leicht den Kopf
-- **zuhören:** der Rahmen leuchtet, Wellen gehen nach außen
-- **denken:** wiegt den Kopf, eine Gedankenblase mit Punkten erscheint
-- **sprechen:** der Mund geht auf und zu
-- **aus:** schläft (Augen zu, gedimmt, „z z“)
-
-Die Bilder liegen in `Resources/Avatar/`, das Original in [`docs/avatar-original.png`](docs/avatar-original.png). Fehlen die Bilder, zeichnet Pavi einen einfachen Avatar selbst. Statt des Gesichts kannst du den abstrakten Kern zeigen: *Einstellungen → Allgemein → Pavis Gesicht im HUD*. `Pavi --render-avatar bild.png` rendert alle Zustände als Bild.
-
-**Neues Aussehen erzeugen:** In Draw Things unter *API Server* den HTTP-Server auf Port 7860 einschalten. Dann:
-
-```bash
-python3 scripts/avatar/dtgen.py neu.png 101 "anime style illustration, cute adult woman with fluffy cat ears, …"
-```
-
-Danach malt [`paint.swift`](scripts/avatar/paint.swift) mit `mouth-closed.json` bzw. `eyes-closed.json` den geschlossenen Mund und die geschlossenen Augen ins Bild. Die Koordinaten musst du dabei an das neue Bild anpassen. Das Inpainting von Draw Things übermalt über die API das ganze Bild, deshalb dieser Weg. Ein Bild dauert mit Z-Image Turbo etwa 8 Minuten.
 
 Oben rechts zeigt ein kleines Fenster das Kamerabild mit Hand-Skelett und der erkannten Geste. Die Skelettfarbe zeigt den Modus: grün = Zeiger, gelb = Klick, cyan = Scrollen, orange = Pause, pink = Assistent.
 
@@ -125,7 +109,7 @@ Gutes Licht von vorn hilft am meisten. Bei wenig Licht liefert die Kamera wenige
 - **⌃⌥ M**: Mini-Menü öffnen, z. B. um einzelne Gesten abzuschalten.
 - **⌃⌥ K**: Kamerabild minimieren bzw. aufklappen.
 - **⌃⌥ H**: Verlauf öffnen.
-- **⌃⌥ A**: HUD komplett aus- bzw. einblenden. Das geht auch mit dem kleinen **✕** im HUD (neben GESTEN/STIMME), per Sprache („HUD ausblenden“, „Anzeige einblenden“, „versteck dich“, „zeig dich wieder“) oder im ✋-Menü unter „HUD anzeigen“. Bei ausgeblendetem HUD laufen Gesten und Sprache weiter; den Zustand zeigt dann nur das Menüleisten-Symbol.
+- **⌃⌥ A**: HUD komplett aus- bzw. einblenden. Das geht auch mit dem kleinen **✕** im HUD (neben den Hand- und Mikrofon-Symbolen), per Sprache („HUD ausblenden“, „Anzeige einblenden“, „versteck dich“, „zeig dich wieder“) oder im ✋-Menü unter „HUD anzeigen“. Bei ausgeblendetem HUD laufen Gesten und Sprache weiter; den Zustand zeigt dann nur das Menüleisten-Symbol.
 
 Diese Befehle führt Pavi sofort selbst aus, ohne Claude:
 
@@ -237,6 +221,37 @@ misst 10 Sekunden lang die Kamera und die Handerkennung, während du die Hand ru
 - **Stimme klingt blechern:** Pavi wählt automatisch die natürlichste installierte deutsche Stimme. Am besten klingen Apples neuronale **Siri-Stimmen** („Siri-Stimme 3“ weiblich, „Siri-Stimme 4“ männlich). macOS zeigt sie nur Apples eigenen Programmen. Deshalb startet Pavi im Hintergrund einen kleinen Helfer ([`Resources/pavi-voice.swift`](Resources/pavi-voice.swift)), der über Apples Swift-Interpreter läuft und mit diesen Stimmen spricht. Dafür müssen die Command Line Tools installiert sein. Fehlen sie oder fällt der Helfer aus, nimmt Pavi automatisch die nächstbeste Stimme. Danach kommen Premium-Stimmen wie Petra. Die einfachen Stimmen und die roboterhaften „Eloquence“-Stimmen (Shelley, Eddy, Grandpa …) kommen zuletzt. Unter *Einstellungen → Sprache → Stimme* kannst du die Stimme, das Sprechtempo und die Tonhöhe einstellen. Den Knopf zum Laden weiterer Stimmen findest du dort unter *Stimmen laden …*.
 - **Andere Stimme gewünscht:** Wähle sie unter *Einstellungen → Sprache → Stimme* aus und probier sie mit „Stimme testen“.
 
+## Plugins
+
+Plugins bringen Pavi einer App bei, z. B. Blender. Solange die App vorne ist, gilt das Plugin:
+
+- **Sprachbefehle**, die sofort laufen, ohne Claude: Tastenkürzel, Text tippen, Shell, AppleScript, URL oder Code an eine Brücke in der App. Platzhalter wie `{n}` fangen Wörter oder Zahlen („gehe zu Frame fünfundzwanzig“ → `25`).
+- **Wissen für Claude**: wird an Claudes Anweisung angehängt, dazu zusätzlich erlaubte Werkzeuge und optional MCP-Server.
+- **Andere Tasten für Gesten**, z. B. Zoom über den Ziffernblock statt ⌘+/⌘−.
+
+Verwaltet werden sie unter *Einstellungen → Plugins*. Ein Plugin ist ein Ordner mit einer `plugin.json`. Eigene kommen nach `~/Library/Application Support/Pavi/Plugins/<name>/`; eins mit derselben `id` ersetzt ein mitgeliefertes.
+
+```json
+{
+  "id": "meine-app", "name": "Meine App",
+  "apps": ["com.example.app"],
+  "claudeContext": "Der Nutzer arbeitet in Meine App …",
+  "gestureKeys": { "zoomIn": "cmd+=", "zoomOut": "cmd+-" },
+  "commands": [
+    { "phrases": ["speichern"], "action": { "keys": "cmd+s" }, "reply": "Gespeichert" },
+    { "phrases": ["exportiere als {name}"], "action": { "shell": "echo {name}" }, "speak": true, "reply": "Exportiert" }
+  ]
+}
+```
+
+Aktionen: `keys` (z. B. `cmd+shift+s`, `F12`, `num1`, `num+`, mehrere mit Leerzeichen), `text`, `shell` (mit `PAVI_PLUGIN_DIR`), `applescript`, `url`, `bridge` (an `bridgePort`). In Texten ersetzt Pavi `{pluginDir}` durch den Plugin-Ordner und `{paviCLI}` durch das Pavi-Programm.
+
+### Blender
+
+Das mitgelieferte Blender-Plugin ([`Resources/Plugins/blender`](Resources/Plugins/blender)) versteht unter anderem „rendern“, „speichern“, „rückgängig“, „Ansicht von oben/vorne/rechts“, „Kameraansicht“, „Würfel/Kugel/Kamera/Licht hinzufügen“, „Auswahl löschen“, „gehe zu Frame 25“, „Animation abspielen“, „Drahtgitter“, „Rendervorschau“ und „Cycles verwenden“. Die Zoom-Geste zoomt in Blender über den Ziffernblock. Alles andere („mach den Würfel rot und doppelt so groß“) erledigt Claude: Es schreibt dafür Python-Code und schickt ihn mit `Pavi --bridge 9876` an Blender.
+
+Einmalig einrichten: In Blender *Einstellungen → Add-ons → ⌄ → Von Datei installieren …*, dann `pavi_bridge.py` aus dem Plugin-Ordner wählen (*Einstellungen → Plugins → Im Finder zeigen*) und „Pavi Bridge“ aktivieren. Das Add-on hört nur auf `127.0.0.1:9876`, ist also nicht aus dem Netzwerk erreichbar. Es führt aber jeden Python-Code aus, den ein Programm auf deinem Mac schickt. Schalte es aus, wenn du das nicht willst. Ohne Add-on funktionieren nur Rendern, Speichern, Rückgängig und der Zoom.
+
 ## Entwicklung
 
 ```bash
@@ -252,6 +267,7 @@ Sources/PaviCore/     testbare Logik ohne Hardware
   OneEuroFilter.swift   Glättung des Zeigers
   HandSmoother.swift    Glättung der Fingergelenke, Überbrückung kurzer Aussetzer
   VoiceLogic.swift      Weckwort, lokale Befehle, Claude-Stream-Parser, Text fürs Vorlesen
+  Plugins.swift         Plugin-Format, Zuordnung der Sprachbefehle, Tastenkürzel
 Sources/Pavi/         macOS-App
   HandTracker.swift     Kamera + Vision
   SystemInput.swift     CGEvent: Maus, Scrollen, Tasten, Text
@@ -259,8 +275,11 @@ Sources/Pavi/         macOS-App
   SpeechIO.swift        Spracherkennung + Sprachausgabe
   VoiceAssistant.swift  Ablauf des Assistenten, App-Suche
   ClaudeRunner.swift    claude -p im Hintergrund (stream-json, --resume)
-  Avatar.swift          Pavis Avatar im HUD (Bilder aus Resources/Avatar, sonst gezeichnet)
-  HUD.swift, SettingsView.swift, Permissions.swift, AppDelegate.swift
+  PluginManager.swift   Plugins laden, App im Vordergrund, Befehle ausführen, Brücke
+  HUD.swift             HUD (Design, Kamera, Skelett, Pavi-Kugel)
+  Island.swift          Dynamic Island am Notch
+  SettingsView.swift, Permissions.swift, AppDelegate.swift
+Resources/Plugins/    mitgelieferte Plugins (Blender + Add-on)
 ```
 
 Gebaut wird in `~/Library/Caches/pavi-build`. Der Projektordner liegt in iCloud, und iCloud hängt Dateiattributen an, die die Code-Signatur stören.

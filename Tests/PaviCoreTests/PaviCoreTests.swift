@@ -699,3 +699,52 @@ func runScissors(_ d: ScissorsDetector, _ steps: [([HandFrame], Int)], start: Do
     #expect(PlayButtonLabel.showsPause("California Gurls abspielen") == nil)   // Playlist-Eintrag, nicht der Player
     #expect(PlayButtonLabel.showsPause("Bookmark this tab") == nil)
 }
+
+// MARK: - Plugins
+
+private let blenderPlugin = PluginManifest(
+    id: "blender", name: "Blender", apps: ["org.blenderfoundation.blender"],
+    commands: [
+        PluginCommand(phrases: ["rendern", "render starten"], action: PluginAction(keys: "F12")),
+        PluginCommand(phrases: ["gehe zu frame {n}"], action: PluginAction(bridge: "bpy.context.scene.frame_set({n})")),
+    ])
+private let globalPlugin = PluginManifest(
+    id: "global", name: "Global",
+    commands: [PluginCommand(phrases: ["rendern"], action: PluginAction(shell: "echo global"))])
+
+@Test func pluginMatchesOnlyInItsApp() {
+    #expect(PluginMatcher.match("Rendern bitte!", plugins: [blenderPlugin], frontmost: "org.blenderfoundation.blender")?.command.action.keys == "F12")
+    #expect(PluginMatcher.match("Rendern", plugins: [blenderPlugin], frontmost: "com.apple.Safari") == nil)
+    #expect(PluginMatcher.match("Wie spät ist es", plugins: [blenderPlugin], frontmost: "org.blenderfoundation.blender") == nil)
+}
+
+@Test func appPluginBeatsGlobalPlugin() {
+    let m = PluginMatcher.match("rendern", plugins: [globalPlugin, blenderPlugin], frontmost: "org.blenderfoundation.blender")
+    #expect(m?.pluginID == "blender")
+    #expect(PluginMatcher.match("rendern", plugins: [globalPlugin, blenderPlugin], frontmost: nil)?.pluginID == "global")
+}
+
+@Test func pluginCapturesPlaceholders() {
+    let m = PluginMatcher.match("Gehe zu Frame fünfundzwanzig", plugins: [blenderPlugin], frontmost: "org.blenderfoundation.blender")
+    #expect(m?.values["n"] == "25")
+    #expect(m.map { $0.command.action.filled($0.values).bridge } == "bpy.context.scene.frame_set(25)")
+}
+
+@Test func parsesPluginManifestJSON() throws {
+    let json = #"{"id":"x","apps":["a.b"],"commands":[{"phrases":["hallo"],"action":{"keys":"cmd+s"},"reply":"Gespeichert"}],"gestureKeys":{"zoomIn":"num+"}}"#
+    let m = try JSONDecoder().decode(PluginManifest.self, from: Data(json.utf8))
+    #expect(m.name == "x")
+    #expect(m.commands.first?.reply == "Gespeichert")
+    #expect(m.gestureKeys?["zoomIn"] == "num+")
+}
+
+@Test func parsesKeyCombos() {
+    #expect(KeyCombo.parse("cmd+shift+s") == KeyCombo(modifiers: [.command, .shift], key: .character("s")))
+    #expect(KeyCombo.parse("F12") == KeyCombo(modifiers: [], key: .code(111, numericPad: false)))
+    #expect(KeyCombo.parse("num+") == KeyCombo(modifiers: [], key: .code(69, numericPad: true)))
+    #expect(KeyCombo.parse("ctrl+num1") == KeyCombo(modifiers: [.control], key: .code(83, numericPad: true)))
+    #expect(KeyCombo.parse("cmd++") == KeyCombo(modifiers: [.command], key: .character("+")))
+    #expect(KeyCombo.parse("hyper+x") == nil)
+    #expect(KeyCombo.parseSequence("g x")?.count == 2)
+    #expect(KeyCombo.parseSequence("tab") == [KeyCombo(modifiers: [], key: .code(48, numericPad: false))])
+}

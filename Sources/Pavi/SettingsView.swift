@@ -24,6 +24,7 @@ struct SettingsView: View {
     @ObservedObject var memoryDraft: TextDraft
     /// Damit die Siri-Stimmen in der Auswahl erscheinen, sobald der Helfer sie gemeldet hat.
     @ObservedObject var neural = NeuralVoices.shared
+    @ObservedObject var plugins = PluginManager.shared
     var calibrate: () -> Void = {}
     var testVoice: () -> Void
 
@@ -35,6 +36,7 @@ struct SettingsView: View {
             routines.tabItem { Label("Routinen", systemImage: "sunrise") }
             memoryTab.tabItem { Label("Gedächtnis", systemImage: "brain") }
             claude.tabItem { Label("Claude Code", systemImage: "sparkles") }
+            pluginsTab.tabItem { Label("Plugins", systemImage: "puzzlepiece.extension") }
         }
         .padding(16)
         .frame(width: 620, height: 560)
@@ -63,7 +65,7 @@ struct SettingsView: View {
                 Toggle("Gestensteuerung (⌃⌥G)", isOn: $settings.gesturesEnabled)
                 Toggle("Sprachassistent hört auf „Hey Pavi“ / „Hey Claude“", isOn: $settings.voiceEnabled)
                 Toggle("HUD anzeigen (⌃⌥ A)", isOn: $settings.hudVisible)
-                Toggle("Pavis Gesicht im HUD (statt des Kerns)", isOn: $settings.showAvatar)
+                Toggle("Dynamic Island am Notch (Sprache, Timer, Hinweise)", isOn: $settings.showIsland)
                 Toggle("Kamerabild mit Hand-Skelett anzeigen", isOn: $settings.showPreview)
                 Toggle("Beim Anmelden automatisch starten", isOn: $settings.launchAtLogin)
             }
@@ -373,6 +375,57 @@ struct SettingsView: View {
     }
 
     // MARK: Claude
+
+    private var pluginsTab: some View {
+        Form {
+            Section {
+                if plugins.plugins.isEmpty {
+                    Text("Keine Plugins gefunden.").foregroundStyle(.secondary)
+                }
+                ForEach(plugins.plugins) { p in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Toggle(isOn: Binding(
+                            get: { !plugins.disabled.contains(p.id) },
+                            set: { on in if on { plugins.disabled.remove(p.id) } else { plugins.disabled.insert(p.id) } }
+                        )) {
+                            HStack(spacing: 6) {
+                                Text(p.manifest.name).bold()
+                                if plugins.activePlugin?.id == p.id {
+                                    Text("aktiv").font(.caption).foregroundStyle(.blue)
+                                }
+                                Text(p.builtIn ? "mitgeliefert" : "eigenes").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        if let d = p.manifest.description { Text(d).font(.callout).foregroundStyle(.secondary) }
+                        Text("\(p.manifest.commands.count) Sprachbefehle"
+                             + (p.manifest.apps.isEmpty ? " · überall" : " · nur in \(p.manifest.apps.joined(separator: ", "))"))
+                            .font(.caption).foregroundStyle(.secondary)
+                        if let setup = p.manifest.setup {
+                            Text(setup).font(.caption).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([p.dir]) }
+                            .controlSize(.small)
+                    }
+                    .padding(.vertical, 4)
+                }
+                ForEach(plugins.loadErrors, id: \.self) { e in
+                    Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+            } header: {
+                Text("Plugins")
+            } footer: {
+                Text("Ein Plugin ist ein Ordner mit einer plugin.json: Sprachbefehle (Tasten, Text, Shell, AppleScript, URL "
+                     + "oder Code an eine Brücke in der App), Wissen für Claude, andere Gesten-Tasten und MCP-Server – "
+                     + "jeweils nur, solange die App vorne ist. Eigene Plugins kommen in den Plugin-Ordner; "
+                     + "eins mit derselben id ersetzt ein mitgeliefertes. Vorlage: das Blender-Plugin.")
+            }
+            HStack {
+                Button("Plugin-Ordner öffnen") { NSWorkspace.shared.open(PluginManager.userDir) }
+                Button("Neu laden") { plugins.reload() }
+            }
+        }
+        .formStyle(.grouped)
+    }
 
     private var claude: some View {
         Form {

@@ -10,8 +10,11 @@ final class ClaudeRunner {
     /// Nach so langer Pause beginnt automatisch ein neues Gespräch.
     static let conversationTimeout: TimeInterval = 15 * 60
 
-    static func systemPrompt(userName: String, memories: [String] = []) -> String {
+    static func systemPrompt(userName: String, memories: [String] = [], pluginContext: String? = nil) -> String {
         var prompt = baseSystemPrompt
+        if let pluginContext {
+            prompt += "\n- Plugins für die App, die gerade vorne ist:\n" + pluginContext
+        }
         if !memories.isEmpty {
             let who = userName.isEmpty ? "Der Nutzer" : userName
             prompt += "\n- \(who) hat dich gebeten, dir Folgendes zu merken (in eigenen Worten, „ich“ = \(who)). "
@@ -67,6 +70,10 @@ final class ClaudeRunner {
         var memories: [String] = []
         /// Zusätzliche Ordner, auf die Claude zugreifen darf (z. B. für Bildschirmfotos).
         var extraDirs: [String] = []
+        /// Wissen aus Plugins für die App im Vordergrund (z. B. wie Claude Blender steuert).
+        var pluginContext: String? = nil
+        /// MCP-Konfiguration aus Plugins.
+        var mcpConfig: String? = nil
     }
 
     /// - onEvent: jedes Ereignis (Main-Thread)
@@ -88,7 +95,9 @@ final class ClaudeRunner {
         p.executableURL = URL(fileURLWithPath: options.executable)
         // --include-partial-messages: Text kommt Stück für Stück → Pavi kann schon vorlesen, während Claude schreibt.
         var args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-                    "--append-system-prompt", Self.systemPrompt(userName: options.userName, memories: options.memories)]
+                    "--append-system-prompt", Self.systemPrompt(userName: options.userName, memories: options.memories,
+                                                                pluginContext: options.pluginContext)]
+        if let mcp = options.mcpConfig { args += ["--mcp-config", mcp] }
         for dir in options.extraDirs { args += ["--add-dir", dir] }
         if !options.model.isEmpty { args += ["--model", options.model] }
         if options.fullAccess {

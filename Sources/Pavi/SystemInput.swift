@@ -40,6 +40,11 @@ final class SystemInput: InputSink {
     }
 
     func perform(_ action: SystemAction) {
+        // Ein Plugin kann für die App vorne eine andere Taste festlegen (z. B. Blender: Zoom = Ziffernblock +/−).
+        if let spec = PluginManager.gestureKey(for: action), let combos = KeyCombo.parseSequence(spec) {
+            DispatchQueue.main.async { combos.forEach(Self.press) }
+            return
+        }
         // Pfeiltasten tragen auf echten Tastaturen die Flags „Fn“ und „Ziffernblock“.
         let arrow: CGEventFlags = [.maskControl, .maskSecondaryFn, .maskNumericPad]
         switch action {
@@ -98,6 +103,32 @@ final class SystemInput: InputSink {
         }
         keyCache[character] = result
         return result
+    }
+
+    /// Tastenkürzel aus einem Plugin drücken. Zeichen werden in der aktuellen Belegung gesucht – nur Main-Thread.
+    static func press(_ combo: KeyCombo) {
+        var flags: CGEventFlags = []
+        for m in combo.modifiers {
+            switch m {
+            case .command: flags.insert(.maskCommand)
+            case .shift: flags.insert(.maskShift)
+            case .option: flags.insert(.maskAlternate)
+            case .control: flags.insert(.maskControl)
+            case .function: flags.insert(.maskSecondaryFn)
+            }
+        }
+        switch combo.key {
+        case .code(let code, let numericPad):
+            if numericPad { flags.insert(.maskNumericPad) }
+            if (122...126).contains(code) || [96, 97, 98, 99, 100, 101, 103, 109, 111, 115, 116, 117, 118, 119, 120, 121].contains(code) {
+                flags.insert(.maskSecondaryFn)   // F-Tasten, Pfeile, Pos1/Ende wie von einer echten Tastatur
+            }
+            keyTap(CGKeyCode(code), flags: flags)
+        case .character(let ch):
+            guard let (code, shift) = keyCode(for: ch) else { return }
+            if shift { flags.insert(.maskShift) }
+            keyTap(code, flags: flags)
+        }
     }
 
     static func keyTap(_ code: CGKeyCode, flags: CGEventFlags = []) {

@@ -12,6 +12,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     private var statusItem: NSStatusItem!
     private var hud: HUDPanel!
+    private var island: IslandPanel!
+    private lazy var islandModel = IslandModel()
+    private lazy var plugins = PluginManager.shared
+    private var lastToastPlugin: String?
     private var settingsWindow: NSWindow?
     private var calibrationWindow: NSWindow?
     private var historyWindow: NSWindow?
@@ -30,8 +34,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             NSSound(named: "Pop")?.play()
             self?.settings.hudVisible = false
         }
-        hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings, timers: voice.timers, hotspot: hotspot), hotspot: hotspot)
+        hud = HUDPanel(rootView: HUDView(gestures: gestures, voice: voice, settings: settings, timers: voice.timers,
+                                         plugins: plugins, hotspot: hotspot), hotspot: hotspot)
         if settings.hudVisible { hud.orderFrontRegardless() }
+        island = IslandPanel(rootView: IslandView(gestures: gestures, voice: voice, settings: settings, timers: voice.timers,
+                                                  plugins: plugins, model: islandModel), model: islandModel)
+        if settings.showIsland { island.orderFrontRegardless() }
+        // Kurzer Hinweis in der Island, wenn eine App mit Plugin nach vorne kommt.
+        plugins.$frontmost
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, let p = self.plugins.activePlugin, p.id != self.lastToastPlugin else {
+                    if self?.plugins.activePlugin == nil { self?.lastToastPlugin = nil }
+                    return
+                }
+                self.lastToastPlugin = p.id
+                self.islandModel.show("puzzlepiece.extension.fill", "\(p.name)-Plugin aktiv")
+            }
+            .store(in: &cancellables)
 
         gestures.input.onVoice = { [weak self] in
             DispatchQueue.main.async { self?.voice.activate() }
@@ -54,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             self?.hud.reposition()
+            self?.island.reposition()
             self?.apply()
         }
 
@@ -114,6 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             gestures.errorMessage = settings.gesturesEnabled && !permissions.camera ? "Kamera-Berechtigung fehlt." : nil
         }
         voice.configure(wakeEnabled: settings.voiceEnabled, authorized: permissions.voiceReady)
+        if settings.showIsland != island.isVisible {
+            if settings.showIsland { island.reposition(); island.orderFrontRegardless() } else { island.orderOut(nil) }
+        }
         if settings.hudVisible != hud.isVisible {
             if settings.hudVisible { hud.reposition(); hud.orderFrontRegardless() } else { hud.orderOut(nil) }
         }

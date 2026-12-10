@@ -22,6 +22,24 @@ if args.contains("--diagnose") {
     exit(0)
 }
 
+if let i = args.firstIndex(of: "--bridge"), i + 1 < args.count, let port = Int(args[i + 1]) {
+    // Pavi --bridge 9876 ["code"] → Code (Argument oder stdin) an die Brücke eines Plugins schicken, z. B. Python an Blender.
+    // So steuert Claude Blender aus seiner Shell heraus.
+    let code = i + 2 < args.count ? args[i + 2]
+        : String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) ?? ""
+    Bridge.send(code, port: port) { result in
+        switch result {
+        case .success(let out):
+            if !out.isEmpty { print(out.hasSuffix("\n") ? String(out.dropLast()) : out) }
+            exit(0)
+        case .failure(let e):
+            FileHandle.standardError.write(Data((e.localizedDescription + "\n").utf8))
+            exit(1)
+        }
+    }
+    RunLoop.main.run()
+}
+
 if let i = args.firstIndex(of: "--ask"), i + 1 < args.count {
     // Pavi.app/Contents/MacOS/Pavi --ask "Frage" [--silent] → testet die Claude-Kette ohne Mikrofon.
     let question = args[i + 1]
@@ -183,12 +201,6 @@ if let i = args.firstIndex(of: "--say"), i + 1 < args.count {
     RunLoop.main.run(until: Date().addingTimeInterval(30))
     print("Zeitüberschreitung")
     exit(1)
-}
-
-if let i = args.firstIndex(of: "--render-avatar"), i + 1 < args.count {
-    // Pavi --render-avatar bild.png → Avatar in allen Zuständen, groß (zur Kontrolle des Designs).
-    MainActor.assumeIsolated { renderAvatarPreview(to: args[i + 1]) }
-    exit(0)
 }
 
 if let i = args.firstIndex(of: "--render-hud"), i + 1 < args.count {
