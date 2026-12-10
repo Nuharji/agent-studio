@@ -10,7 +10,7 @@ Wie der Auftrag entstanden ist, steht in [PROMPT.md](PROMPT.md).
 
 ![Oben: Dynamic Island in Ruhe (künstlicher Notch), mit Timer, mit Geste, mit Kamerabild, beim Antworten, mit Plugin-Hinweis und mit Warnung. Unten: das klassische HUD](docs/hud-vorschau.png)
 
-**Alles im Notch:** Pavi zeigt alles in einer schwarzen Dynamic Island, die aus dem Notch wächst, wie beim iPhone. Die blaue Kugel darin zeigt, was Pavi gerade tut: ruhiges Atmen heißt wartet, Ringe nach außen hört zu, ein kreisender Lichtbogen denkt nach, kräftiges Pulsieren spricht.
+**Alles im Notch:** Pavi zeigt alles in einer Dynamic Island, die aus dem Notch wächst, wie beim iPhone: oben schwarz wie der Notch, nach unten in Pavis Nachtblau, mit leuchtendem blauem Rand, Pavi-Schriftzug und einer Lichtwelle, die beim Zuhören und Sprechen mitschwingt. In Ruhe atmet ein schmaler blauer Lichtstreifen unter dem Notch, solange Pavi auf „Hey Pavi“ hört. Die blaue Kugel zeigt, was Pavi gerade tut: ruhiges Atmen heißt wartet, Ringe nach außen hört zu, ein kreisender Lichtbogen denkt nach, kräftiges Pulsieren spricht.
 
 - **In Ruhe** ist nur der Notch zu sehen.
 - **Timer und Gesten** stehen links und rechts neben dem Notch: links die aktuelle Geste (z. B. „Zeiger“, „Klick“) bzw. der Timer-Name, rechts der Countdown.

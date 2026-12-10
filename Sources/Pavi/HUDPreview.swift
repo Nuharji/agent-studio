@@ -69,7 +69,7 @@ func renderHUDPreview(to path: String) {
                              response: "Morgen wird es sonnig bei bis zu zwölf Grad, \(name).")
                 s.plugin = "Blender"
                 return s
-            }(), height: 200)
+            }(), height: 240)
             VStack(spacing: 0) {
                 island(snap(.waiting, pose: nil, pinch: false), toast: IslandToast(symbol: "puzzlepiece.extension.fill", text: "Blender-Plugin aktiv"), height: 110)
                 island(snap(.waiting, pose: nil, pinch: false,
