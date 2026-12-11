@@ -1,0 +1,424 @@
+{
+  "id": "blender",
+  "name": "Blender",
+  "description": "Sprachbefehle für Blender (Ansichten, Objekte, Rendern, Darstellung), Zoom per Geste über den Ziffernblock und Claude kann Blender direkt mit Python steuern.",
+  "apps": [
+    "org.blenderfoundation.blender"
+  ],
+  "setup": "Einmalig in Blender: Einstellungen → Add-ons → ⌄ → „Von Datei installieren …“ → pavi_bridge.py aus dem Plugin-Ordner („Im Finder zeigen“) wählen und „Pavi Bridge“ aktivieren. Ohne Add-on gehen nur Rendern, Speichern, Rückgängig und der Zoom per Geste.",
+  "bridgePort": 9876,
+  "gestureKeys": {
+    "zoomIn": "num+",
+    "zoomOut": "num-"
+  },
+  "claudeTools": [
+    "Bash({paviCLI} --bridge:*)"
+  ],
+  "claudeContext": "Der Nutzer arbeitet gerade in Blender. Du kannst Blender direkt steuern, indem du Python-Code (bpy) über die Pavi-Brücke ausführst, mit genau diesem Befehl im Bash-Werkzeug:\n{paviCLI} --bridge 9876 <<'PY'\n<Python-Code>\nPY\nDer Code läuft im Hauptthread von Blender. Vorhanden sind bpy, C (= bpy.context), D (= bpy.data) und die Helfer view3d() (Kontext für Operatoren, die einen 3D-Viewport brauchen: `with view3d(): bpy.ops....`), shading('WIREFRAME'|'SOLID'|'MATERIAL'|'RENDERED') und set_engine('CYCLES'|'EEVEE'). Was du mit print() ausgibst oder der Variable result zuweist, bekommst du zurück. Frag zuerst den Zustand ab (z. B. Objekte der Szene, Auswahl), bevor du etwas änderst, und arbeite in kleinen Schritten. Alles ist in Blender mit Cmd+Z rückgängig zu machen. Wenn die Brücke nicht antwortet, sag dem Nutzer, dass er in Blender das Add-on „Pavi Bridge“ aktivieren soll (Datei: {pluginDir}/pavi_bridge.py). Halte die gesprochene Antwort kurz und nenne keinen Code.",
+  "commands": [
+    {
+      "phrases": [
+        "rendern",
+        "bild rendern",
+        "render starten",
+        "rendere das bild"
+      ],
+      "action": {
+        "keys": "F12"
+      },
+      "reply": "Rendere das Bild …"
+    },
+    {
+      "phrases": [
+        "animation rendern",
+        "rendere die animation"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.render.render('INVOKE_DEFAULT', animation=True)"
+      },
+      "reply": "Rendere die Animation …"
+    },
+    {
+      "phrases": [
+        "speichern",
+        "datei speichern",
+        "projekt speichern"
+      ],
+      "action": {
+        "keys": "cmd+s"
+      },
+      "reply": "Gespeichert"
+    },
+    {
+      "phrases": [
+        "rückgängig",
+        "rückgängig machen",
+        "mach das rückgängig"
+      ],
+      "action": {
+        "keys": "cmd+z"
+      },
+      "reply": "Rückgängig"
+    },
+    {
+      "phrases": [
+        "wiederherstellen",
+        "wieder herstellen"
+      ],
+      "action": {
+        "keys": "cmd+shift+z"
+      },
+      "reply": "Wiederhergestellt"
+    },
+    {
+      "phrases": [
+        "ansicht von vorne",
+        "von vorne",
+        "zeig von vorne"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_axis(type='FRONT')"
+      },
+      "reply": "Ansicht von vorne"
+    },
+    {
+      "phrases": [
+        "ansicht von hinten",
+        "von hinten",
+        "zeig von hinten"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_axis(type='BACK')"
+      },
+      "reply": "Ansicht von hinten"
+    },
+    {
+      "phrases": [
+        "ansicht von rechts",
+        "von rechts",
+        "zeig von rechts"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_axis(type='RIGHT')"
+      },
+      "reply": "Ansicht von rechts"
+    },
+    {
+      "phrases": [
+        "ansicht von links",
+        "von links",
+        "zeig von links"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_axis(type='LEFT')"
+      },
+      "reply": "Ansicht von links"
+    },
+    {
+      "phrases": [
+        "ansicht von oben",
+        "von oben",
+        "zeig von oben"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_axis(type='TOP')"
+      },
+      "reply": "Ansicht von oben"
+    },
+    {
+      "phrases": [
+        "ansicht von unten",
+        "von unten",
+        "zeig von unten"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_axis(type='BOTTOM')"
+      },
+      "reply": "Ansicht von unten"
+    },
+    {
+      "phrases": [
+        "kameraansicht",
+        "durch die kamera",
+        "durch die kamera schauen"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_camera()"
+      },
+      "reply": "Kameraansicht"
+    },
+    {
+      "phrases": [
+        "perspektive umschalten",
+        "orthografisch",
+        "perspektivisch"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_persportho()"
+      },
+      "reply": "Perspektive umgeschaltet"
+    },
+    {
+      "phrases": [
+        "alles zeigen",
+        "alles anzeigen",
+        "zeig alles"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_all()"
+      },
+      "reply": "Alles im Blick"
+    },
+    {
+      "phrases": [
+        "auswahl zeigen",
+        "auf auswahl zoomen",
+        "fokus auf auswahl"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.view3d.view_selected()"
+      },
+      "reply": "Auswahl im Blick"
+    },
+    {
+      "phrases": [
+        "würfel hinzufügen",
+        "neuer würfel",
+        "füge einen würfel hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.mesh.primitive_cube_add()"
+      },
+      "reply": "Würfel hinzugefügt"
+    },
+    {
+      "phrases": [
+        "kugel hinzufügen",
+        "neue kugel",
+        "füge eine kugel hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.mesh.primitive_uv_sphere_add()"
+      },
+      "reply": "Kugel hinzugefügt"
+    },
+    {
+      "phrases": [
+        "zylinder hinzufügen",
+        "neuer zylinder",
+        "füge einen zylinder hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.mesh.primitive_cylinder_add()"
+      },
+      "reply": "Zylinder hinzugefügt"
+    },
+    {
+      "phrases": [
+        "ebene hinzufügen",
+        "neue ebene",
+        "füge eine ebene hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.mesh.primitive_plane_add()"
+      },
+      "reply": "Ebene hinzugefügt"
+    },
+    {
+      "phrases": [
+        "kegel hinzufügen",
+        "neuer kegel",
+        "füge einen kegel hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.mesh.primitive_cone_add()"
+      },
+      "reply": "Kegel hinzugefügt"
+    },
+    {
+      "phrases": [
+        "torus hinzufügen",
+        "neuer torus",
+        "füge einen torus hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.mesh.primitive_torus_add()"
+      },
+      "reply": "Torus hinzugefügt"
+    },
+    {
+      "phrases": [
+        "affen hinzufügen",
+        "neuer affen",
+        "füge einen affen hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.mesh.primitive_monkey_add()"
+      },
+      "reply": "Affen hinzugefügt"
+    },
+    {
+      "phrases": [
+        "kamera hinzufügen",
+        "neue kamera",
+        "füge eine kamera hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.object.camera_add()"
+      },
+      "reply": "Kamera hinzugefügt"
+    },
+    {
+      "phrases": [
+        "licht hinzufügen",
+        "neues licht",
+        "füge ein licht hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.object.light_add(type='POINT')"
+      },
+      "reply": "Licht hinzugefügt"
+    },
+    {
+      "phrases": [
+        "text hinzufügen",
+        "neuer text",
+        "füge einen text hinzu"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.object.text_add()"
+      },
+      "reply": "Text hinzugefügt"
+    },
+    {
+      "phrases": [
+        "auswahl löschen",
+        "ausgewähltes löschen",
+        "objekt löschen",
+        "lösche das objekt"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.object.delete()"
+      },
+      "reply": "Gelöscht – mit „rückgängig“ zurück"
+    },
+    {
+      "phrases": [
+        "alles auswählen",
+        "wähle alles aus"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.object.select_all(action='SELECT')"
+      },
+      "reply": "Alles ausgewählt"
+    },
+    {
+      "phrases": [
+        "nichts auswählen",
+        "auswahl aufheben"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.object.select_all(action='DESELECT')"
+      },
+      "reply": "Auswahl aufgehoben"
+    },
+    {
+      "phrases": [
+        "gehe zu frame {n}",
+        "springe zu frame {n}",
+        "frame {n}",
+        "gehe zu bild {n}"
+      ],
+      "action": {
+        "bridge": "C.scene.frame_set(int({n}))"
+      },
+      "reply": "Frame {n}"
+    },
+    {
+      "phrases": [
+        "animation abspielen",
+        "animation starten"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.screen.animation_play()"
+      },
+      "reply": "Animation läuft"
+    },
+    {
+      "phrases": [
+        "animation stoppen",
+        "animation anhalten"
+      ],
+      "action": {
+        "bridge": "with view3d(): bpy.ops.screen.animation_cancel(restore_frame=False)"
+      },
+      "reply": "Animation gestoppt"
+    },
+    {
+      "phrases": [
+        "drahtgitter",
+        "drahtgitter ansicht",
+        "wireframe"
+      ],
+      "action": {
+        "bridge": "shading('WIREFRAME')"
+      },
+      "reply": "Drahtgitter"
+    },
+    {
+      "phrases": [
+        "solide ansicht",
+        "solid ansicht",
+        "volumen ansicht"
+      ],
+      "action": {
+        "bridge": "shading('SOLID')"
+      },
+      "reply": "Solide Ansicht"
+    },
+    {
+      "phrases": [
+        "materialvorschau",
+        "material vorschau",
+        "material ansicht"
+      ],
+      "action": {
+        "bridge": "shading('MATERIAL')"
+      },
+      "reply": "Materialvorschau"
+    },
+    {
+      "phrases": [
+        "rendervorschau",
+        "render vorschau",
+        "gerenderte ansicht"
+      ],
+      "action": {
+        "bridge": "shading('RENDERED')"
+      },
+      "reply": "Rendervorschau"
+    },
+    {
+      "phrases": [
+        "cycles verwenden",
+        "renderer cycles",
+        "nimm cycles"
+      ],
+      "action": {
+        "bridge": "set_engine('CYCLES')"
+      },
+      "reply": "Renderer: Cycles"
+    },
+    {
+      "phrases": [
+        "eevee verwenden",
+        "renderer eevee",
+        "nimm eevee"
+      ],
+      "action": {
+        "bridge": "set_engine('EEVEE')"
+      },
+      "reply": "Renderer: Eevee"
+    }
+  ]
+}
