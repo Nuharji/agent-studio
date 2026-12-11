@@ -1,0 +1,207 @@
+//! Pavi — the "Normal" tab: the everyday assistant with hand gestures and voice (macOS only).
+//!
+//! Pavi is a native Swift app (folder `pavi/` of this repository) that runs beside Agent Studio as a helper: it needs
+//! its own rights for camera, microphone and accessibility and keeps running in the menu bar when the window is closed.
+//! Agent Studio talks to it through a Unix socket (`~/Library/Application Support/Pavi/control.sock`, see
+//! `pavi/Sources/Pavi/ControlServer.swift`): one line of JSON per connection, one line of JSON back.
+
+use serde::Serialize;
+use serde_json::Value;
+use tauri::{AppHandle, Emitter};
+
+#[derive(Serialize, Default)]
+pub struct PaviInfo {
+    /// Pavi exists only on the Mac.
+    supported: bool,
+    /// The Pavi.app Agent Studio would start (one that can be steered), if any.
+    app: Option<String>,
+    /// An older Pavi.app without the control socket was found.
+    outdated: Option<String>,
+    /// Pavi answers on the socket.
+    connected: bool,
+    /// A Pavi process runs (maybe an old one that does not answer).
+    running: bool,
+    /// The Pavi sources are on this computer (development build): Agent Studio can build and install Pavi.
+    source: Option<String>,
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::*;
+    use std::path::PathBuf;
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::net::UnixStream;
+    use std::process::Command;
+    use std::time::Duration;
+
+    fn home() -> PathBuf { PathBuf::from(std::env::var_os("HOME").unwrap_or_default()) }
+
+    pub fn socket() -> PathBuf { home().join("Library/Application Support/Pavi/control.sock") }
+
+    pub fn call(req: &Value) -> Result<Value, String> {
+        let mut s = UnixStream::connect(socket()).map_err(|e| format!("Pavi läuft nicht ({e})"))?;
+        s.set_read_timeout(Some(Duration::from_secs(5))).ok();
+        s.set_write_timeout(Some(Duration::from_secs(3))).ok();
+        let mut line = serde_json::to_string(req).map_err(|e| e.to_string())?;
+        line.push('\n');
+        s.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
+        let mut answer = String::new();
+        BufReader::new(s).read_line(&mut answer).map_err(|e| e.to_string())?;
+        serde_json::from_str(&answer).map_err(|e| format!("Pavi: unklare Antwort ({e})"))
+    }
+
+    /// Pavi.app with the control socket? (`PaviControl` in its Info.plist)
+    fn steerable(app: &std::path::Path) -> bool {
+        std::fs::read_to_string(app.join("Contents/Info.plist")).map(|s| s.contains("PaviControl")).unwrap_or(false)
+    }
+
+    /// The installed Pavi first (its rights stay with a stable signature), then the one inside Agent Studio.
+    pub fn find() -> (Option<PathBuf>, Option<PathBuf>) {
+        let mut candidates = vec![home().join("Applications/Pavi.app"), PathBuf::from("/Applications/Pavi.app")];
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(contents) = exe.parent().and_then(|p| p.parent()) {
+                candidates.push(contents.join("Helpers/Pavi.app"));
+            }
+        }
+        let found: Vec<PathBuf> = candidates.into_iter().filter(|p| p.join("Contents/Info.plist").is_file()).collect();
+        let good = found.iter().find(|p| steerable(p)).cloned();
+        let old = if good.is_none() { found.into_iter().next() } else { None };
+        (good, old)
+    }
+
+    pub fn running() -> bool {
+        Command::new("/usr/bin/pgrep").args(["-x", "Pavi"]).output().map(|o| o.status.success()).unwrap_or(false)
+    }
+
+    pub fn source() -> Option<PathBuf> {
+        let p = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../pavi"));
+        p.join("build.sh").is_file().then(|| p.canonicalize().unwrap_or(p))
+    }
+
+    pub fn launch() -> Result<(), String> {
+        if call(&serde_json::json!({"cmd": "status"})).is_ok() { return Ok(()); }
+        let (app, _) = find();
+        let app = app.ok_or("Pavi ist nicht installiert")?;
+        // An older Pavi without the socket would keep the place: ask it to quit first.
+        if running() {
+            let _ = Command::new("/usr/bin/osascript").args(["-e", "tell application id \"app.pavi.Pavi\" to quit"]).output();
+            for _ in 0..30 {
+                if !running() { break; }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        let ok = Command::new("/usr/bin/open").arg("-g").arg(&app).status().map(|s| s.success()).unwrap_or(false);
+        if !ok { return Err("Pavi ließ sich nicht starten".into()); }
+        for _ in 0..50 {
+            std::thread::sleep(Duration::from_millis(200));
+            if call(&serde_json::json!({"cmd": "status"})).is_ok() { return Ok(()); }
+        }
+        Err("Pavi wurde gestartet, antwortet aber nicht".into())
+    }
+}
+
+#[tauri::command]
+pub async fn pavi_info() -> PaviInfo {
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(|| {
+            let (app, old) = mac::find();
+            let connected = mac::call(&serde_json::json!({"cmd": "status"})).is_ok();
+            PaviInfo {
+                supported: true,
+                app: app.map(|p| p.to_string_lossy().into_owned()),
+                outdated: old.map(|p| p.to_string_lossy().into_owned()),
+                connected,
+                running: connected || mac::running(),
+                source: mac::source().map(|p| p.to_string_lossy().into_owned()),
+            }
+        })
+        .await
+        .unwrap_or_default()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        PaviInfo::default()
+    }
+}
+
+/// One request to Pavi, e.g. `{"cmd": "status"}` or `{"cmd": "ask", "text": "Wie wird das Wetter?"}`.
+#[tauri::command]
+pub async fn pavi_call(req: Value) -> Result<Value, String> {
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(move || mac::call(&req)).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = req;
+        Err("Pavi gibt es nur auf dem Mac".into())
+    }
+}
+
+#[tauri::command]
+pub async fn pavi_launch() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(mac::launch).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err("Pavi gibt es nur auf dem Mac".into())
+    }
+}
+
+/// Builds Pavi from `pavi/` and installs it to ~/Applications (development builds only, needs the Xcode Command Line
+/// Tools). The output goes to the window as `pavi-build-output`, the end as `pavi-build-done` (true = it worked).
+#[tauri::command]
+pub fn pavi_build(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        use std::io::BufRead;
+        use std::process::{Command, Stdio};
+        let src = mac::source().ok_or("Die Pavi-Quellen fehlen")?;
+        let mut child = Command::new("/bin/zsh")
+            .arg(src.join("build.sh"))
+            .current_dir(&src)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        let out = child.stdout.take();
+        let err = child.stderr.take();
+        let a2 = app.clone();
+        if let Some(err) = err {
+            std::thread::spawn(move || {
+                for l in std::io::BufReader::new(err).lines().map_while(Result::ok) { let _ = a2.emit("pavi-build-output", l); }
+            });
+        }
+        std::thread::spawn(move || {
+            if let Some(out) = out {
+                for l in std::io::BufReader::new(out).lines().map_while(Result::ok) { let _ = app.emit("pavi-build-output", l); }
+            }
+            let ok = child.wait().map(|s| s.success()).unwrap_or(false);
+            let _ = app.emit("pavi-build-done", ok);
+        });
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        Err("Pavi gibt es nur auf dem Mac".into())
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn socket_is_in_pavis_folder() {
+        assert!(mac::socket().ends_with("Library/Application Support/Pavi/control.sock"));
+    }
+
+    #[test]
+    fn sources_are_found_in_the_repository() {
+        assert!(mac::source().is_some(), "pavi/build.sh should be next to src-tauri");
+    }
+}

@@ -2,6 +2,8 @@
 
 Pavi ist eine Menüleisten-App für macOS. Damit bedienst du den Mac mit **Handgesten vor der Webcam** und mit einem **Sprachassistenten**, der im Hintergrund **Claude Code** nutzt.
 
+> **Teil von Agent Studio (ab Pavi 2.0):** Pavi ist der Tab **„Normal“** in Agent Studio; „Coding“ ist der Rest von Agent Studio. Pavi läuft weiter als eigene Helfer-App (eigene Berechtigungen, Menüleiste, Notch), Agent Studio steuert es über einen lokalen Socket (`~/Library/Application Support/Pavi/control.sock`, siehe [`ControlServer.swift`](Sources/Pavi/ControlServer.swift)): Status, Fragen, Schalter, Timer, Routinen, Gedächtnis und Verlauf. Im ✋-Menü öffnet „Agent Studio öffnen“ das Fenster. `./build.sh bundle DIR` baut nur das App-Bundle, ohne es zu installieren (für das Agent-Studio-Release).
+
 - Handerkennung: Apple Vision, komplett lokal.
 - Spracherkennung: Apple Speech, auf Deutsch und wenn möglich auf dem Gerät.
 - Antworten: Claude Code (`claude -p`), vorgelesen mit der besten installierten deutschen Stimme.

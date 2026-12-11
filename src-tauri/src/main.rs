@@ -12,6 +12,7 @@ mod runner;
 mod runs;
 mod mcp;
 mod mcp_tools;
+mod pavi;
 mod project;
 mod shared;
 mod slash;
@@ -489,6 +490,10 @@ fn main() {
             link_take,
             link_decline,
             texts,
+            pavi::pavi_info,
+            pavi::pavi_call,
+            pavi::pavi_launch,
+            pavi::pavi_build,
             config_load,
             config_save,
             claude_status,

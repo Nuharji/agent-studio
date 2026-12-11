@@ -23,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     /// Zuletzt an macOS übergebener Autostart-Wunsch.
     private var appliedLoginItem: Bool?
     private var cancellables = Set<AnyCancellable>()
+    /// Steuerung durch Agent Studio (Tab „Normal“), siehe ControlServer.swift.
+    private var control: ControlServer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupStatusItem()
@@ -98,6 +100,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             self?.statusItem.button?.performClick(nil)
         }
 
+        control = ControlServer { [weak self] req in self?.handleControl(req) ?? ["ok": false] }
+        control?.start()
+
         permissions.refresh()
         permissions.requestAll { [weak self] in
             guard let self else { return }
@@ -116,6 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        control?.stop()
         gestures.stop()
         voice.stopEverything()
     }
@@ -219,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let login = item("Beim Anmelden starten", #selector(toggleLoginItem))
         login.state = settings.launchAtLogin ? .on : .off
         menu.addItem(login)
+        menu.addItem(item("Agent Studio öffnen", #selector(openAgentStudio)))
         menu.addItem(item("Einstellungen …", #selector(openSettings), key: ","))
         menu.addItem(item("Pavi beenden", #selector(quit), key: "q"))
     }
@@ -344,6 +351,105 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
     }
     @objc private func quit() { NSApp.terminate(nil) }
+
+    /// Agent Studio (Tab „Coding“ und „Normal“) nach vorne holen bzw. starten.
+    @objc private func openAgentStudio() {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.agentstudio.app") {
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            NSSound.beep()
+        }
+    }
+
+    // MARK: - Steuerung durch Agent Studio
+
+    private func handleControl(_ req: [String: Any]) -> [String: Any] {
+        let cmd = req["cmd"] as? String ?? ""
+        let iso = ISO8601DateFormatter()
+        switch cmd {
+        case "status":
+            permissions.refresh()
+            let timers: [[String: Any]] = voice.timers.timers.map { t in
+                ["id": t.id.uuidString, "label": t.label ?? (t.isAlarm ? "Wecker" : "Timer"),
+                 "remaining": voice.timers.remaining(t), "paused": t.isPaused, "alarm": t.isAlarm,
+                 "end": iso.string(from: t.end)]
+            }
+            return [
+                "ok": true,
+                "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
+                "state": "\(voice.state)", "stateLabel": voice.state.label,
+                "transcript": voice.transcript, "response": voice.response, "activity": voice.activity,
+                "error": voice.errorMessage ?? "",
+                "gestures": settings.gesturesEnabled, "gesturesRunning": gestures.running,
+                "gestureError": gestures.errorMessage ?? "",
+                "pose": gestures.status.handVisible ? (gestures.status.pose?.label ?? "Hand") : "",
+                "voice": settings.voiceEnabled, "hud": settings.hudVisible, "preview": settings.showPreview,
+                "island": settings.showIsland, "calibrated": settings.isCalibrated, "name": settings.trimmedName,
+                "permissions": ["camera": permissions.camera, "microphone": permissions.microphone,
+                                "speech": permissions.speech, "accessibility": permissions.accessibility,
+                                "screen": permissions.screen],
+                "timers": timers,
+            ]
+        case "set":
+            let on = req["on"] as? Bool ?? true
+            switch req["key"] as? String {
+            case "gestures": settings.gesturesEnabled = on
+            case "voice": settings.voiceEnabled = on
+            case "hud": settings.hudVisible = on
+            case "preview": settings.showPreview = on
+            case "island": settings.showIsland = on
+            default: return ["ok": false, "error": "Unbekannte Einstellung"]
+            }
+            return ["ok": true]
+        case "ask":
+            let text = (req["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return ["ok": false, "error": "Leere Frage"] }
+            guard voice.state == .off || voice.state == .waiting else { return ["ok": false, "error": "busy"] }
+            voice.run(text)
+            return ["ok": true]
+        case "talk": voice.activate(); return ["ok": true]
+        case "stop": voice.stopEverything(); return ["ok": true]
+        case "newConversation": voice.newConversation(); return ["ok": true]
+        case "timer":
+            guard let id = (req["id"] as? String).flatMap(UUID.init) else { return ["ok": false] }
+            if req["action"] as? String == "cancel" { voice.timers.cancel(id) } else { voice.timers.togglePause(id) }
+            return ["ok": true]
+        case "memory":
+            return ["ok": true, "facts": voice.memory.facts.map { ["id": $0.id.uuidString, "text": $0.text, "date": iso.string(from: $0.date)] }]
+        case "memoryAdd":
+            voice.memory.add(req["text"] as? String ?? "")
+            return ["ok": true]
+        case "memoryRemove":
+            if let id = (req["id"] as? String).flatMap(UUID.init) { voice.memory.remove(id) }
+            return ["ok": true]
+        case "history":
+            let limit = max(1, min(req["limit"] as? Int ?? 30, HistoryStore.maxEntries))
+            return ["ok": true, "entries": voice.history.entries.prefix(limit).map {
+                ["id": $0.id.uuidString, "question": $0.question, "answer": $0.answer, "date": iso.string(from: $0.date)]
+            }]
+        case "routines":
+            return ["ok": true, "routines": settings.routines.map {
+                ["id": $0.id.uuidString, "name": $0.name, "triggers": $0.triggers, "enabled": $0.enabled]
+            }]
+        case "routine":
+            guard let name = req["name"] as? String, !name.isEmpty else { return ["ok": false] }
+            guard voice.state == .off || voice.state == .waiting else { return ["ok": false, "error": "busy"] }
+            voice.run("Starte die Routine \(name)")
+            return ["ok": true]
+        case "open":
+            switch req["what"] as? String {
+            case "history": showHistory()
+            case "calibration": showCalibration()
+            default: showSettings()
+            }
+            return ["ok": true]
+        case "quit":
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+            return ["ok": true]
+        default:
+            return ["ok": false, "error": "Unbekannter Befehl: \(cmd)"]
+        }
+    }
 
     private func showSettings() {
         if settingsWindow == nil {

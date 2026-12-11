@@ -56,7 +56,7 @@ const baseName = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || p;
 /* ================= State ================= */
 const THEMES = ['dark', 'light', 'github', 'github-dark', 'cli', 'cli-amber', 'cli-cyan', 'cli-magenta', 'cli-white', 'midnight', 'dusk', 'graphite', 'contrast', 'sand', 'rose', 'proton'];
 const LEVELS = ['read', 'edit', 'commit', 'publish'];
-const DEF = {keys: {}, autoHide: false, lang: 'auto', theme: 'dark', dock: true, view: 'home', project: '', ptab: 'overview', histFilter: 'all'};
+const DEF = {keys: {}, autoHide: false, lang: 'auto', theme: 'dark', dock: true, mode: 'coding', view: 'home', project: '', ptab: 'overview', histFilter: 'all'};
 let settings = {...DEF}, booted = false;
 /* The model decides which AI does a run: Claude (Claude Code) or ChatGPT (OpenAI's Codex CLI, see codex.rs). */
 const MODEL_OPTS = ['', 'opus', 'sonnet', 'haiku', 'chatgpt', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6-astra'];
@@ -338,7 +338,9 @@ $('#modalBody').addEventListener('click', e => {
 
 /* ================= Views ================= */
 const VIEWS = ['home', 'project', 'inbox', 'chats', 'routines', 'history'];
-function setView(v) { settings.view = v; full = null; saveSettings(); renderAll(); }
+function setView(v) { settings.view = v; full = null; leaveNormal(); saveSettings(); renderAll(); }
+/* Anything of the projects, runs and chats belongs to the tab "Coding": going there leaves "Normal" (pavi.js). */
+function leaveNormal() { if (settings.mode === 'normal') { settings.mode = 'coding'; applyMode(); } }
 function renderAll() {
   renderView(); renderDetails(); updateStatus(); syncTools(); renderSide(); $('#dock').classList.toggle('hidden', !settings.dock || !!full);
   const a = document.activeElement;   // the menu of slash commands stays open while the run is redrawn
@@ -350,6 +352,11 @@ function renderView() {
   const chatting = a && box.contains(a) && (a.dataset.chatIn || (a.dataset.newChat !== undefined ? '\u0000new' : '') || (a.dataset.workIn ? '\u0000work' : ''));
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const caret = typingIn || chatting ? [a.selectionStart, a.selectionEnd] : null;
+  if (settings.mode === 'normal') {   // the tab "Normal": Pavi (pavi.js)
+    const fid = a && box.contains(a) && a.id, fc = fid && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
+    box.classList.toggle('full', false); box.innerHTML = viewPavi(); box.scrollTop = keep; paviAfterRender(fid, fc);
+    return;
+  }
   if (full && !runOf(full)) full = null;
   box.classList.toggle('full', !!full);
   box.innerHTML = full ? viewFull(runOf(full)) : ({home: viewHome, project: viewProject, inbox: viewInbox, routines: viewRoutines, history: viewHistory, chats: viewChats}[settings.view] || viewHome)();
@@ -663,12 +670,12 @@ let full = null;         // run id shown in full view
 function openFull(id) {
   if (!runOf(id)) return;
   if (isChat(runOf(id))) id = lastOf(runOf(id)).id;   // a chat opens at its newest message
-  full = id; sel = {type: 'run', id}; renderAll();
+  full = id; sel = {type: 'run', id}; leaveNormal(); renderAll();
   $('#view').scrollTop = isChat(runOf(id)) ? $('#view').scrollHeight : 0;
   const c = $('#chatIn'); if (c) c.focus({preventScroll: true});
 }
 function closeFull() { full = null; renderAll(); }
-function showRun(id) { sel = {type: 'run', id}; if (full) full = id; renderAll(); }
+function showRun(id) { sel = {type: 'run', id}; if (full) full = id; leaveNormal(); renderAll(); }
 function viewFull(r) {
   if (isChat(r)) return viewChat(r);
   const p = runParts(r), notes = data.inbox.filter(i => i.runId === r.id);
@@ -1313,6 +1320,7 @@ const A = {
   dismissDone: async () => { const ids = data.inbox.filter(i => i.kind === 'done' || i.kind === 'problem').map(i => i.id); if (ids.length) { await invoke('inbox_dismiss', {ids}); refresh(); } },
   clearHistory: async () => { if (await ask(t('a.clearHistory'), t('hist.clearAsk'), t('a.clearHistory'))) { await invoke('runs_clear'); sel = null; refresh(); } },
   refreshUsage: () => loadUsage(true).then(() => renderView()),
+  modeNormal: () => setMode('normal'), modeCoding: () => setMode('coding'),
   viewHome: () => setView('home'), mascotPoke: () => { const m = $('.mascot-card .mascot'); if (m) { m.classList.remove('hop'); void m.getBoundingClientRect(); m.classList.add('hop'); } }, viewInbox: () => setView('inbox'), viewRoutines: () => setView('routines'), viewHistory: () => setView('history'), viewChats: () => setView('chats'),
   togglePanels: () => { settings.dock = !settings.dock; applySettings(); },
   toggleAutoHide: () => { settings.autoHide = !settings.autoHide; applySettings(); },
@@ -1336,7 +1344,7 @@ const A = {
 const MENUS = [
   ['agent', [['newApp', 'Ctrl+Shift+A'], ['addProject', 'Ctrl+O'], '-', ['newTask', 'Ctrl+N'], ['newChat', 'Ctrl+K'], ['newRoutine', 'Ctrl+Shift+N'], ['newTodo', 'Ctrl+T'], ['linkTodo', 'Ctrl+L'], '-', ['runSel', 'Ctrl+R'], ['stopAll', 'Ctrl+.'], '-', ['dismissDone'], ['clearHistory']]],
   ['project', [['runBuild', 'Ctrl+B'], ['runTest', 'Ctrl+Shift+T'], ['runApp', 'Ctrl+Shift+R'], '-', ['projReview'], '-', ['projOverview', 'Ctrl+1'], ['projTasks', 'Ctrl+2'], ['projCommands', 'Ctrl+3'], ['projChanges', 'Ctrl+4'], ['projSetup', 'Ctrl+5']]],
-  ['view', [['viewHome', 'Alt+1', () => settings.view === 'home'], ['viewInbox', 'Alt+2', () => settings.view === 'inbox'], ['viewChats', 'Alt+3', () => settings.view === 'chats'],
+  ['view', [['modeNormal', 'Ctrl+Shift+1', () => settings.mode === 'normal'], ['modeCoding', 'Ctrl+Shift+2', () => settings.mode !== 'normal'], '-', ['viewHome', 'Alt+1', () => settings.view === 'home'], ['viewInbox', 'Alt+2', () => settings.view === 'inbox'], ['viewChats', 'Alt+3', () => settings.view === 'chats'],
     ['viewRoutines', 'Alt+4', () => settings.view === 'routines'], ['viewHistory', 'Alt+5', () => settings.view === 'history'], '-', ['openFull', 'Alt+Enter', () => !!full], ['togglePanels', 'Ctrl+\\', () => settings.dock], ['toggleAutoHide', null, () => settings.autoHide]]],
   ['settings', [['settings', 'Ctrl+,'], ['claudeSettings'], ['controlSettings'], '-', '#menu.language',
     ['langAuto', null, () => settings.lang === 'auto'], ['langEn', null, () => settings.lang === 'en'], ['langDe', null, () => settings.lang === 'de'],
@@ -1556,6 +1564,8 @@ function applySettings() {
   const nl = effectiveLang();
   if (nl !== lang) { lang = nl; applyLanguage(); }
   $('#dock').classList.toggle('hidden', !settings.dock);
+  if (settings.mode !== 'normal') settings.mode = 'coding';
+  applyMode();
   $$('[data-act="togglePanels"]').forEach(b => b.classList.toggle('active', settings.dock));
   $$('#dockTabs button').forEach(b => b.classList.add('active'));
   if (booted) renderAll();
@@ -1596,6 +1606,7 @@ window.addEventListener('keydown', e => {
 {
   const item = act => ({id: act, label: t('a.' + act), accel: keyOf(act) || null, enabled: allowed(act)});
   Native.setProvider(e => {
+    if (settings.mode === 'normal') return null;   // Pavi (pavi.js) has no project tools
     if (e.target.closest('#side') || (e.target.closest('#view') && !e.target.closest('input,textarea'))) return curProject()
       ? [item('newTask'), item('runBuild'), item('runTest'), item('runApp'), null, item('projReview'), item('newChat'), null, item('stopAll')]
       : [item('newApp'), item('addProject'), null, item('newChat'), item('newTask'), item('newRoutine'), null, item('stopAll')];

@@ -51,8 +51,19 @@ jobs:
       - name: Generate icons
         run: npx --yes @tauri-apps/cli@2 icon app-icon.png
 
+      # The tab "Normal" is Pavi (pavi/, Swift, macOS only): built here and put into the app as Contents/Helpers/Pavi.app.
+      # If it cannot be built, Agent Studio is released without it (the tab then says so).
+      - name: Build Pavi (macOS)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: PAVI_UNIVERSAL=1 zsh pavi/build.sh bundle "$PWD/pavi/dist"
+
       - name: Build
-        run: npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+        shell: bash
+        run: |
+          extra=()
+          if [ -d pavi/dist/Pavi.app ]; then extra=(--config src-tauri/tauri.pavi.conf.json); fi
+          npx --yes @tauri-apps/cli@2 build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} "${extra[@]}"
 
       - name: Collect files
         shell: pwsh

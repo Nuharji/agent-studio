@@ -12,6 +12,21 @@ Unlike the other Studio apps it needs the internet and a Claude account: the wor
 [Claude Code](https://claude.com/claude-code) (the `claude` program) with **your own sign-in**. Agent Studio stores no
 API key and no password; routines, logs and history stay on your computer.
 
+## Two tabs: Normal and Coding (1.9)
+The switch at the top of the window (Ctrl+Shift+1 / Ctrl+Shift+2) has two tabs:
+- **Coding** — Agent Studio as described below: projects, tasks, chats, routines.
+- **Normal** — **Pavi** ([`pavi/`](pavi/README.md), macOS only), the everyday assistant: the Mac by hand gestures in
+  front of the webcam and a voice assistant ("Hey Pavi") that answers through Claude Code, aloud. The tab shows what
+  Pavi does now, a box to ask it by text or to start speaking, its answer, the switches (gestures, "Hey Pavi",
+  display, notch, camera picture, missing rights), timers, routines, memory and the last questions.
+
+Pavi is a native Swift app and runs as its own helper beside the window: it needs its own rights (camera, microphone,
+speech recognition, accessibility) and keeps working in the menu bar and the notch when Agent Studio is closed.
+Agent Studio steers it through a local socket only your user can open (`~/Library/Application Support/Pavi/control.sock`,
+one line of JSON per request — `pavi/Sources/Pavi/ControlServer.swift`, `src-tauri/src/pavi.rs`). It uses
+`~/Applications/Pavi.app` if that one can be steered, otherwise the one inside the app (`Contents/Helpers/Pavi.app`,
+macOS release). In a development build "Build Pavi" runs `pavi/build.sh` (needs the Xcode Command Line Tools).
+
 ## Features (1.0)
 - **Projects** in the sidebar, an **Overview** of all apps (version, branch, open tasks, changes, what runs). Add a folder
   (Ctrl+O) — Agent Studio reads name, version, stack, commands, git state and README / STATUS / CHANGELOG; a folder with
@@ -149,10 +164,15 @@ src-tauri/src/      main.rs — commands; project.rs — what a project is (stac
                     commands with live output; runner.rs — rights, arguments, reading Claude's output, git (changes, diff, undo);
                     runs.rs — runs, logs, the box, notifications; todo.rs — Markdown checkboxes; slash.rs — own slash commands and skills;
                     shared.rs — shared settings; agentlink.rs — the link to the other apps (the same in every app);
-                    link.rs — Agent Studio's side of it: tasks in, results out, status.json
+                    link.rs — Agent Studio's side of it: tasks in, results out, status.json;
+                    pavi.rs — the tab "Normal": find, start, build and steer Pavi
 src-tauri/i18n/     en.json, de.json — all texts
+ui/pavi.js, pavi.css  the tab "Normal" (Pavi) and the switch Normal / Coding
+pavi/               Pavi — Swift package (gestures, voice, Claude, Dynamic Island); its own README
 ```
 
 ## Build
 Install Rust and Node, then `npx @tauri-apps/cli@2 icon app-icon.png` once and `npx @tauri-apps/cli@2 dev`.
+Pavi (macOS): `pavi/build.sh` builds and installs it to ~/Applications; `pavi/build.sh bundle pavi/dist` only builds it,
+and `npx @tauri-apps/cli@2 build --config src-tauri/tauri.pavi.conf.json` then puts it into the app (the release does both).
 Release builds for Windows / macOS / Linux come from GitHub Actions when you push a tag like `v0.1.0`.

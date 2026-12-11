@@ -719,12 +719,15 @@ html[data-l-flex] .main>.side.tools{width:224px}
 </style>
 <link rel="stylesheet" href="layouts.css">
 <link rel="stylesheet" href="room3d.css">
+<link rel="stylesheet" href="pavi.css">
 </head>
 <body>
 <header class="menubar">
   <div class="logo"><span>Ag</span></div>
   <nav id="menus"></nav>
-  <div class="apptitle" id="apptitle">Agent Studio</div>
+  <div class="apptitle" id="apptitle"><div class="modesw" id="modeSw" role="tablist">
+    <button data-mode="normal" role="tab" data-i18n="mode.normal">Normal</button><button data-mode="coding" role="tab" data-i18n="mode.coding">Coding</button>
+  </div></div>
   <button class="cta" data-act="newApp" data-i18n="ui.ctaApp">+ New app</button>
 </header>
 <div class="optbar">
@@ -769,5 +772,6 @@ html[data-l-flex] .main>.side.tools{width:224px}
 <script src="projects.js"></script>
 <script src="mascot.js"></script>
 <script src="app.js"></script>
+<script src="pavi.js"></script>
 </body>
 </html>

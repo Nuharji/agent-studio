@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 — 2026-12-11
+- New: **Agent Studio and Pavi are one app** with two tabs at the top of the window — **Normal** and **Coding** (Ctrl+Shift+1 / Ctrl+Shift+2, also in the View menu). *Coding* is Agent Studio as before (projects, tasks, chats, routines). *Normal* is **Pavi**, the everyday assistant: use the Mac with hand gestures in front of the webcam and ask "Hey Pavi" — answered by Claude Code, spoken aloud.
+- The tab *Normal* shows Pavi live (the blue orb breathes, listens, thinks, speaks), a box to ask Pavi by text or start speaking, what you said and what Pavi answers, the switches (gestures, "Hey Pavi", display, notch, camera picture, missing rights), timers and alarms (pause, cancel, quick 5 / 10 / 25 min), routines, memory (add, forget) and the last questions ("Ask again"), plus Pavi's settings, calibration and whole history.
+- Pavi's sources are now part of this repository (`pavi/`, Swift, with its history). Pavi still runs as its own helper next to the window — it needs its own rights for camera, microphone and accessibility and keeps working in the menu bar and the notch when Agent Studio is closed. Agent Studio steers it through a local socket only you can use (`~/Library/Application Support/Pavi/control.sock`). Pavi 2.0 has "Open Agent Studio" in its ✋ menu.
+- Agent Studio starts Pavi by itself when you open *Normal*; an older Pavi is offered to be rebuilt ("Rebuild Pavi" in development builds: builds `pavi/` and installs it to ~/Applications; settings, memory and history stay). The macOS release carries Pavi inside the app (`Contents/Helpers/Pavi.app`). On Windows and Linux the tab *Normal* says that Pavi is Mac only.
+
 ## 1.8.1 — 2026-11-30
 - Fixed: with many open tabs the right panel / dock no longer gets pushed out of the window (layouts with the panels beside the work area, e.g. Focus, Proton, Custom).
 

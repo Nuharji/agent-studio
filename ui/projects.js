@@ -116,7 +116,7 @@ const PTABS = ['overview', 'tasks', 'sessions', 'commands', 'changes', 'setup'];
 const ptabsOf = p => isDocs(p) ? PTABS.filter(k => k !== 'commands' && (k !== 'changes' || (info[p.id] || {}).git)) : PTABS;
 function openProject(id, tab) {
   const p = projectOf(id); if (!p) return;
-  settings.view = 'project'; settings.project = id; if (tab) settings.ptab = tab;
+  settings.view = 'project'; settings.project = id; if (tab) settings.ptab = tab; leaveNormal();
   if (!ptabsOf(p).includes(settings.ptab)) settings.ptab = 'overview';
   p.opened = Date.now(); full = null; saveSettings(); saveCfg();
   renderAll();
