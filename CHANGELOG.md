@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- Knowunity design: **its own app icon with Pavi**, the new mascot of the Studio AI (a round blue glow ball with big eyes,
+  a waving arm and a star on its antenna) on the lilac tile, with the app's letters as a white badge — in the Dock /
+  taskbar; in the window Pavi peeks out of the big logo tile (applogo.js, the same in every app).
+- The AI is called **Pavi** in all texts ("Ask Pavi …", "Pavi is working", "New app with Pavi"); Claude / ChatGPT stay
+  where the program, the sign-in or the model is meant (this text change already went out with the 1.12.0 commit).
+
 ## 1.12.0 — 2026-12-12
 - **Pavi is installed with Agent Studio — there is no Pavi app of its own any more.** On the Mac Pavi lives inside the
   app (`Agent Studio.app/Contents/Helpers/Pavi.app`); every macOS build carries it (`tauri build` builds it from `pavi/`
