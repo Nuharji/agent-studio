@@ -14,8 +14,23 @@ env:
   APP_NAME: Agent Studio
 
 jobs:
+  # A tag that doesn't match the app version would put files of another version into this release (v1.12.0 once got
+  # the 1.11.0 installers, and the Hub installed those again and again). Stop before anything is built.
+  check:
+    name: Tag matches app version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare tag and src-tauri/tauri.conf.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          v=$(jq -r .version src-tauri/tauri.conf.json)
+          echo "Tag $GITHUB_REF_NAME, app version $v"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match the version $v in src-tauri/tauri.conf.json"; exit 1; }
+
   build:
     name: ${{ matrix.name }}
+    needs: check
     strategy:
       fail-fast: false
       matrix:
