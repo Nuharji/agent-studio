@@ -29,6 +29,8 @@ async function paviTick() {
   try {
     pv.st = await paviCall('status');
     pv.error = '';
+    // Once: if the Pavi that answers is not Agent Studio's (an old app of its own), pavi_launch swaps it for ours.
+    if (!pv.autoTried && pv.info.app && !pv.launching) { pv.autoTried = true; paviLaunch(); }
     if (!pv.info.connected) { await paviInfo(); await paviLists(); renderView(); return; }
   } catch (e) {
     pv.st = null;
@@ -77,8 +79,20 @@ function viewPavi() {
   const i = pv.info;
   if (!i) { paviInfo().then(() => { if (isNormal()) renderView(); }); return `<div class="pv"><p class="hint">${esc(t('pv.checking'))}</p></div>`; }
   if (!i.supported) return pvEmpty(t('pv.macOnly'), t('pv.macOnlyHint'));
-  if (!pv.st) return pvOffline(i);
-  return pvMain(pv.st);
+  const old = pvStandalone(i);
+  return (pv.st ? pvMain(pv.st) : pvOffline(i)).replace('<div class="pv">', '<div class="pv">' + old);
+}
+/* Pavi is part of Agent Studio: a Pavi app of its own from before (~/Applications) is offered for the Trash. */
+function pvStandalone(i) {
+  if (!i.standalone) return '';
+  return `<div class="pv-card pv-old"><p>${esc(t('pv.standalone', {path: i.standalone}))}</p>
+    <div class="it-actions"><button class="btn-sm primary" data-pv="retire">${esc(t('pv.retire'))}</button></div></div>`;
+}
+async function paviRetire() {
+  pv.error = '';
+  try { await invoke('pavi_retire_standalone'); toast(t('pv.retired')); } catch (e) { pv.error = String(e); toast(pv.error); }
+  await paviInfo();
+  if (!pv.error) { pv.autoTried = true; await paviLaunch(); } else renderView();
 }
 function pvEmpty(title, text, btns = '', extra = '') {
   return `<div class="pv"><div class="pv-empty">${PV_ORB(null)}<h2>${esc(title)}</h2><p>${esc(text)}</p>${btns ? `<div class="it-actions">${btns}</div>` : ''}${extra}</div></div>`;
@@ -205,6 +219,7 @@ $('#view').addEventListener('click', async e => {
     case 'open': return pvDo('open', {what: d.what});
     case 'launch': return paviLaunch();
     case 'build': return paviBuild();
+    case 'retire': return paviRetire();
     case 'remember': {
       const el = $('#pvMem'), text = el ? el.value.trim() : '';
       if (!text) return;

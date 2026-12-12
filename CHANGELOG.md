@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0 — 2026-12-12
+- **Pavi is installed with Agent Studio — there is no Pavi app of its own any more.** On the Mac Pavi lives inside the
+  app (`Agent Studio.app/Contents/Helpers/Pavi.app`); every macOS build carries it (`tauri build` builds it from `pavi/`
+  by itself, the release no longer goes out without it). Agent Studio only starts its own Pavi: an old Pavi app in
+  `~/Applications` is quit and replaced, and the tab *Normal* offers to move it to the Trash. Settings, memory and
+  history stay. In a development build "Build Pavi" puts Pavi into Agent Studio's folder instead of ~/Applications.
+
 ## 1.11.0 — 2026-12-12
 - New: **the layouts are now really built differently**, not just other corners: **Modern** has one bar for menu and
   options and the tools as a dock below the work area; **CLI** puts the menu as a status line at the bottom (like tmux)

@@ -20,12 +20,14 @@ The switch at the top of the window (Ctrl+Shift+1 / Ctrl+Shift+2) has two tabs:
   Pavi does now, a box to ask it by text or to start speaking, its answer, the switches (gestures, "Hey Pavi",
   display, notch, camera picture, missing rights), timers, routines, memory and the last questions.
 
-Pavi is a native Swift app and runs as its own helper beside the window: it needs its own rights (camera, microphone,
+Pavi is part of Agent Studio and installed with it — there is no Pavi app of its own any more (1.12). It is a native
+Swift app inside Agent Studio (`Contents/Helpers/Pavi.app`) and runs as a helper beside the window: it needs its own rights (camera, microphone,
 speech recognition, accessibility) and keeps working in the menu bar and the notch when Agent Studio is closed.
 Agent Studio steers it through a local socket only your user can open (`~/Library/Application Support/Pavi/control.sock`,
-one line of JSON per request — `pavi/Sources/Pavi/ControlServer.swift`, `src-tauri/src/pavi.rs`). It uses
-`~/Applications/Pavi.app` if that one can be steered, otherwise the one inside the app (`Contents/Helpers/Pavi.app`,
-macOS release). In a development build "Build Pavi" runs `pavi/build.sh` (needs the Xcode Command Line Tools).
+one line of JSON per request — `pavi/Sources/Pavi/ControlServer.swift`, `src-tauri/src/pavi.rs`). It only uses the Pavi
+inside the app; in a development build "Build Pavi" runs `pavi/build.sh`, which puts Pavi into Agent Studio's folder
+(`~/Library/Application Support/com.agentstudio.app/Pavi/Pavi.app`, needs the Xcode Command Line Tools). An old Pavi app
+of its own (`~/Applications/Pavi.app`) is quit when the tab starts Pavi, and the tab offers to move it to the Trash.
 
 ## Pavi in every Studio app, with Claude or ChatGPT (1.10)
 - **Settings → Pavi** chooses Pavi's AI: **Claude** (Claude Code) or **ChatGPT** (OpenAI's Codex CLI with your ChatGPT
@@ -175,7 +177,7 @@ src-tauri/src/      main.rs — commands; project.rs — what a project is (stac
                     runs.rs — runs, logs, the box, notifications; todo.rs — Markdown checkboxes; slash.rs — own slash commands and skills;
                     shared.rs — shared settings; agentlink.rs — the link to the other apps (the same in every app);
                     link.rs — Agent Studio's side of it: tasks in, results out, status.json;
-                    pavi.rs — the tab "Normal": find, start, build and steer Pavi
+                    pavi.rs — the tab "Normal": find, start, build and steer the Pavi inside Agent Studio
 src-tauri/i18n/     en.json, de.json — all texts
 ui/pavi.js, pavi.css  the tab "Normal" (Pavi) and the switch Normal / Coding
 pavi/               Pavi — Swift package (gestures, voice, Claude, Dynamic Island); its own README
@@ -183,6 +185,7 @@ pavi/               Pavi — Swift package (gestures, voice, Claude, Dynamic Isl
 
 ## Build
 Install Rust and Node, then `npx @tauri-apps/cli@2 icon app-icon.png` once and `npx @tauri-apps/cli@2 dev`.
-Pavi (macOS): `pavi/build.sh` builds and installs it to ~/Applications; `pavi/build.sh bundle pavi/dist` only builds it,
-and `npx @tauri-apps/cli@2 build --config src-tauri/tauri.pavi.conf.json` then puts it into the app (the release does both).
+Pavi (macOS) is always part of the app: `npx @tauri-apps/cli@2 build` builds it from `pavi/` before bundling
+(`src-tauri/tauri.macos.conf.json` → `pavi/build.sh agent-studio`) and puts it in as `Contents/Helpers/Pavi.app`.
+For `tauri dev`, `pavi/build.sh` (or "Build Pavi" in the tab) puts it into Agent Studio's folder.
 Release builds for Windows / macOS / Linux come from GitHub Actions when you push a tag like `v0.1.0`.

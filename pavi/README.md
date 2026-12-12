@@ -2,7 +2,9 @@
 
 Pavi ist eine Menüleisten-App für macOS. Damit bedienst du den Mac mit **Handgesten vor der Webcam** und mit einem **Sprachassistenten**, der im Hintergrund **Claude Code** nutzt.
 
-> **Teil von Agent Studio (ab Pavi 2.0):** Pavi ist der Tab **„Normal“** in Agent Studio; „Coding“ ist der Rest von Agent Studio. Pavi läuft weiter als eigene Helfer-App (eigene Berechtigungen, Menüleiste, Notch), Agent Studio steuert es über einen lokalen Socket (`~/Library/Application Support/Pavi/control.sock`, siehe [`ControlServer.swift`](Sources/Pavi/ControlServer.swift)): Status, Fragen, Schalter, Timer, Routinen, Gedächtnis und Verlauf. Im ✋-Menü öffnet „Agent Studio öffnen“ das Fenster. `./build.sh bundle DIR` baut nur das App-Bundle, ohne es zu installieren (für das Agent-Studio-Release).
+> **Teil von Agent Studio (ab Pavi 2.0):** Pavi ist der Tab **„Normal“** in Agent Studio; „Coding“ ist der Rest von Agent Studio. Pavi läuft weiter als eigene Helfer-App (eigene Berechtigungen, Menüleiste, Notch), Agent Studio steuert es über einen lokalen Socket (`~/Library/Application Support/Pavi/control.sock`, siehe [`ControlServer.swift`](Sources/Pavi/ControlServer.swift)): Status, Fragen, Schalter, Timer, Routinen, Gedächtnis und Verlauf. Im ✋-Menü öffnet „Agent Studio öffnen“ das Fenster.
+>
+> **Keine eigene Pavi-App mehr (ab Agent Studio 1.12):** Pavi wird mit Agent Studio installiert – auf dem Mac liegt es in der App (`Agent Studio.app/Contents/Helpers/Pavi.app`). Eine ältere eigene Pavi-App in `~/Applications` bietet der Tab „Normal“ an, in den Papierkorb zu legen; Einstellungen, Gedächtnis und Verlauf (`~/Library/Application Support/Pavi`) bleiben.
 
 - Handerkennung: Apple Vision, komplett lokal.
 - Spracherkennung: Apple Speech, auf Deutsch und wenn möglich auf dem Gerät.
@@ -32,7 +34,7 @@ Wer lieber das frühere HUD oben rechts möchte (dunkle Karten mit Kamerabild, T
 ./build.sh run
 ```
 
-Das Skript baut die App, signiert sie, installiert sie nach `~/Applications/Pavi.app` und startet sie. Nötig sind nur die Xcode Command Line Tools; Xcode selbst brauchst du nicht.
+Pavi kommt mit Agent Studio – es gibt kein eigenes Installieren mehr. Für die Entwicklung baut das Skript die App, signiert sie, legt sie für die Entwicklerversion von Agent Studio nach `~/Library/Application Support/com.agentstudio.app/Pavi/Pavi.app` und startet sie (das macht auch „Pavi bauen“ im Tab „Normal“). `./build.sh agent-studio` legt sie nach `dist/`; `tauri build` ruft das auf dem Mac selbst auf und packt Pavi in die App. Nötig sind nur die Xcode Command Line Tools; Xcode selbst brauchst du nicht.
 
 Beim ersten Start fragt Pavi nach diesen Berechtigungen:
 
@@ -191,32 +193,32 @@ Pavi findet die `claude`-CLI automatisch: zuerst in `~/.local/bin`, Homebrew und
 ## Fehlersuche
 
 ```bash
-~/Applications/Pavi.app/Contents/MacOS/Pavi --diagnose
+"/Applications/Agent Studio.app/Contents/Helpers/Pavi.app/Contents/MacOS/Pavi" --diagnose
 ```
 
 zeigt die gefundene Claude-CLI und die Stimmen. Die Berechtigungen sind nur aussagekräftig, wenn Pavi selbst sie abfragt, also in den Einstellungen.
 
 ```bash
-~/Applications/Pavi.app/Contents/MacOS/Pavi --ask "Wie spät ist es?"
+"/Applications/Agent Studio.app/Contents/Helpers/Pavi.app/Contents/MacOS/Pavi" --ask "Wie spät ist es?"
 ```
 
 testet die Kette Claude → Sprachausgabe ganz ohne Mikrofon.
 
 ```bash
-~/Applications/Pavi.app/Contents/MacOS/Pavi --render-hud ~/Desktop/hud.png
+"/Applications/Agent Studio.app/Contents/Helpers/Pavi.app/Contents/MacOS/Pavi" --render-hud ~/Desktop/hud.png
 ```
 
 rendert das HUD mit Beispieldaten als Bild. `Pavi --say "Text"` spricht mit der eingestellten Stimme, ohne Claude.
 
 ```bash
-open -n -W ~/Applications/Pavi.app --args --play "California Gurls"
-open -n -W ~/Applications/Pavi.app --args --ax-dump --press net.imput.helium
+open -n -W "/Applications/Agent Studio.app/Contents/Helpers/Pavi.app" --args --play "California Gurls"
+open -n -W "/Applications/Agent Studio.app/Contents/Helpers/Pavi.app" --args --ax-dump --press net.imput.helium
 ```
 
 Der erste Befehl testet Suchen, Öffnen und Abspielen und protokolliert jeden Schritt. Der zweite listet die Knöpfe im Browserfenster und drückt Play/Pause.
 
 ```bash
-open -n -W ~/Applications/Pavi.app --args --track-test 10 ~/Desktop/tracking.txt
+open -n -W "/Applications/Agent Studio.app/Contents/Helpers/Pavi.app" --args --track-test 10 ~/Desktop/tracking.txt
 ```
 
 misst 10 Sekunden lang die Kamera und die Handerkennung, während du die Hand ruhig vor die Kamera hältst. Gemessen werden Bildrate, Vision-Zeit, Erkennungsquote, Konfidenz sowie das Zittern roh und geglättet. Mit `open -n` läuft der Test mit Pavis eigener Kamera-Berechtigung.

@@ -1,7 +1,9 @@
 //! Pavi — the "Normal" tab: the everyday assistant with hand gestures and voice (macOS only).
 //!
-//! Pavi is a native Swift app (folder `pavi/` of this repository) that runs beside Agent Studio as a helper: it needs
-//! its own rights for camera, microphone and accessibility and keeps running in the menu bar when the window is closed.
+//! Pavi is a native Swift app (folder `pavi/` of this repository) that is part of Agent Studio — there is no Pavi app of
+//! its own any more: the macOS release carries it as `Contents/Helpers/Pavi.app`, a development build uses the one
+//! `pavi/build.sh` puts into Agent Studio's folder. It runs beside the window as a helper (it needs its own rights for
+//! camera, microphone and accessibility) and keeps running in the menu bar when the window is closed.
 //! Agent Studio talks to it through a Unix socket (`~/Library/Application Support/Pavi/control.sock`, see
 //! `pavi/Sources/Pavi/ControlServer.swift`): one line of JSON per connection, one line of JSON back.
 
@@ -21,8 +23,10 @@ pub struct PaviInfo {
     connected: bool,
     /// A Pavi process runs (maybe an old one that does not answer).
     running: bool,
-    /// The Pavi sources are on this computer (development build): Agent Studio can build and install Pavi.
+    /// The Pavi sources are on this computer (development build): Agent Studio can build Pavi.
     source: Option<String>,
+    /// A Pavi app of its own from before (~/Applications or /Applications), which Agent Studio replaces.
+    standalone: Option<String>,
 }
 
 #[cfg(target_os = "macos")]
@@ -55,14 +59,25 @@ mod mac {
         std::fs::read_to_string(app.join("Contents/Info.plist")).map(|s| s.contains("PaviControl")).unwrap_or(false)
     }
 
-    /// The installed Pavi first (its rights stay with a stable signature), then the one inside Agent Studio.
+    /// Pavi inside Agent Studio (`Contents/Helpers/Pavi.app`, macOS release).
+    fn bundled() -> Option<PathBuf> {
+        let exe = std::env::current_exe().ok()?;
+        Some(exe.parent()?.parent()?.join("Helpers/Pavi.app"))
+    }
+
+    /// Where `pavi/build.sh` puts Pavi for a development build: Agent Studio's own folder, not ~/Applications.
+    pub fn dev_app() -> PathBuf { home().join("Library/Application Support/com.agentstudio.app/Pavi/Pavi.app") }
+
+    /// Pavi apps of their own from before Pavi was part of Agent Studio.
+    pub fn standalone() -> Option<PathBuf> {
+        [home().join("Applications/Pavi.app"), PathBuf::from("/Applications/Pavi.app")]
+            .into_iter()
+            .find(|p| p.join("Contents/Info.plist").is_file())
+    }
+
+    /// The Pavi of Agent Studio: the one inside the app, else the one of a development build. Never one of its own.
     pub fn find() -> (Option<PathBuf>, Option<PathBuf>) {
-        let mut candidates = vec![home().join("Applications/Pavi.app"), PathBuf::from("/Applications/Pavi.app")];
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(contents) = exe.parent().and_then(|p| p.parent()) {
-                candidates.push(contents.join("Helpers/Pavi.app"));
-            }
-        }
+        let candidates: Vec<PathBuf> = bundled().into_iter().chain([dev_app()]).collect();
         let found: Vec<PathBuf> = candidates.into_iter().filter(|p| p.join("Contents/Info.plist").is_file()).collect();
         let good = found.iter().find(|p| steerable(p)).cloned();
         let old = if good.is_none() { found.into_iter().next() } else { None };
@@ -73,23 +88,54 @@ mod mac {
         Command::new("/usr/bin/pgrep").args(["-x", "Pavi"]).output().map(|o| o.status.success()).unwrap_or(false)
     }
 
+    /// The program files of the running Pavi processes.
+    fn running_paths() -> Vec<PathBuf> {
+        let Ok(o) = Command::new("/usr/bin/pgrep").args(["-x", "Pavi"]).output() else { return vec![] };
+        String::from_utf8_lossy(&o.stdout)
+            .split_whitespace()
+            .filter_map(|pid| Command::new("/bin/ps").args(["-o", "comm=", "-p", pid]).output().ok())
+            .map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
+            .filter(|p| !p.as_os_str().is_empty())
+            .collect()
+    }
+
+    /// A Pavi runs that is not Agent Studio's (e.g. the old app of its own in ~/Applications).
+    fn foreign_running(app: &std::path::Path) -> bool {
+        running_paths().iter().any(|p| !p.starts_with(app))
+    }
+
+    fn quit_all() {
+        let _ = Command::new("/usr/bin/osascript").args(["-e", "tell application id \"app.pavi.Pavi\" to quit"]).output();
+        for _ in 0..30 {
+            if !running() { break; }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// Moves the old Pavi app of its own to the Trash (Finder, so it can be put back), after quitting it.
+    pub fn retire_standalone() -> Result<(), String> {
+        let Some(old) = standalone() else { return Ok(()) };
+        if running_paths().iter().any(|p| p.starts_with(&old)) { quit_all(); }
+        let script = format!("tell application \"Finder\" to delete (POSIX file \"{}\" as alias)",
+            old.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\""));
+        let o = Command::new("/usr/bin/osascript").args(["-e", &script]).output().map_err(|e| e.to_string())?;
+        if o.status.success() && !old.exists() { Ok(()) } else {
+            Err(format!("Die alte Pavi-App ließ sich nicht in den Papierkorb legen: {}", String::from_utf8_lossy(&o.stderr).trim()))
+        }
+    }
+
     pub fn source() -> Option<PathBuf> {
         let p = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../pavi"));
         p.join("build.sh").is_file().then(|| p.canonicalize().unwrap_or(p))
     }
 
     pub fn launch() -> Result<(), String> {
-        if call(&serde_json::json!({"cmd": "status"})).is_ok() { return Ok(()); }
         let (app, _) = find();
-        let app = app.ok_or("Pavi ist nicht installiert")?;
-        // An older Pavi without the socket would keep the place: ask it to quit first.
-        if running() {
-            let _ = Command::new("/usr/bin/osascript").args(["-e", "tell application id \"app.pavi.Pavi\" to quit"]).output();
-            for _ in 0..30 {
-                if !running() { break; }
-                std::thread::sleep(Duration::from_millis(100));
-            }
-        }
+        let app = app.ok_or("Pavi fehlt in dieser Agent-Studio-Version")?;
+        let answers = call(&serde_json::json!({"cmd": "status"})).is_ok();
+        if answers && !foreign_running(&app) { return Ok(()); }
+        // An older Pavi (without the socket, or the app of its own) would keep the place: ask it to quit first.
+        if running() { quit_all(); }
         let ok = Command::new("/usr/bin/open").arg("-g").arg(&app).status().map(|s| s.success()).unwrap_or(false);
         if !ok { return Err("Pavi ließ sich nicht starten".into()); }
         for _ in 0..50 {
@@ -114,6 +160,7 @@ pub async fn pavi_info() -> PaviInfo {
                 connected,
                 running: connected || mac::running(),
                 source: mac::source().map(|p| p.to_string_lossy().into_owned()),
+                standalone: mac::standalone().map(|p| p.to_string_lossy().into_owned()),
             }
         })
         .await
@@ -151,8 +198,22 @@ pub async fn pavi_launch() -> Result<(), String> {
     }
 }
 
-/// Builds Pavi from `pavi/` and installs it to ~/Applications (development builds only, needs the Xcode Command Line
-/// Tools). The output goes to the window as `pavi-build-output`, the end as `pavi-build-done` (true = it worked).
+/// Moves the old Pavi app of its own (~/Applications/Pavi.app) to the Trash: Pavi is part of Agent Studio now.
+/// Settings, memory and history stay (they are in ~/Library/Application Support/Pavi).
+#[tauri::command]
+pub async fn pavi_retire_standalone() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(mac::retire_standalone).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Ok(())
+    }
+}
+
+/// Builds Pavi from `pavi/` and puts it into Agent Studio's folder (development builds only, needs the Xcode Command
+/// Line Tools; see `mac::dev_app`). The output goes to the window as `pavi-build-output`, the end as `pavi-build-done` (true = it worked).
 #[tauri::command]
 pub fn pavi_build(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "macos")]
@@ -237,6 +298,17 @@ mod tests {
     #[test]
     fn socket_is_in_pavis_folder() {
         assert!(mac::socket().ends_with("Library/Application Support/Pavi/control.sock"));
+    }
+
+    #[test]
+    fn never_an_app_of_its_own() {
+        let (app, old) = mac::find();
+        for p in app.iter().chain(old.iter()) {
+            assert!(!p.starts_with(std::path::Path::new("/Applications")), "{p:?}");
+            let home = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
+            assert!(!p.starts_with(home.join("Applications")), "{p:?}");
+        }
+        assert!(mac::dev_app().ends_with("Application Support/com.agentstudio.app/Pavi/Pavi.app"));
     }
 
     #[test]

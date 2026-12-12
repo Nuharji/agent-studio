@@ -498,6 +498,7 @@ fn main() {
             pavi::pavi_call,
             pavi::pavi_launch,
             pavi::pavi_build,
+            pavi::pavi_retire_standalone,
             pavi::pavi_ai_get,
             pavi::pavi_ai_set,
             pavilink::pavi_ai_status,

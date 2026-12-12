@@ -41,6 +41,8 @@ body.mode-normal .main>.center{grid-column:1/-1}
 .pv-bubble.me{align-self:flex-end;background:var(--accent2);color:var(--on-accent)}
 .pv-bubble.me span{color:inherit;opacity:.75}
 .pv-bubble.pavi{align-self:flex-start;background:var(--card-bg);border:1px solid var(--card-border)}
+.pv-old{margin-bottom:14px}
+.pv-old p{margin:0 0 8px}
 .pv-err{color:var(--danger);margin:6px 0}
 
 .pv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}

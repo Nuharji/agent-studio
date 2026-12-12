@@ -1,17 +1,20 @@
 #!/bin/zsh
-# Baut Pavi.app und installiert es nach ~/Applications.
-#   ./build.sh            bauen + installieren
-#   ./build.sh run        bauen + installieren + starten
-#   ./build.sh test       Tests
-#   ./build.sh bundle DIR nur bauen, Pavi.app nach DIR legen (für Agent Studio, ohne Installation;
-#                         PAVI_UNIVERSAL=1 baut für Apple Silicon und Intel)
+# Baut Pavi.app – Pavi gehört zu Agent Studio, es gibt keine eigene Pavi-App mehr in ~/Applications.
+#   ./build.sh              bauen + für die Entwicklerversion von Agent Studio ablegen
+#                           (~/Library/Application Support/com.agentstudio.app/Pavi/Pavi.app)
+#   ./build.sh run          dasselbe + starten
+#   ./build.sh test         Tests
+#   ./build.sh bundle DIR   nur bauen, Pavi.app nach DIR legen (PAVI_UNIVERSAL=1: Apple Silicon und Intel)
+#   ./build.sh agent-studio für `tauri build` (beforeBundleCommand in src-tauri/tauri.macos.conf.json): legt Pavi.app
+#                           nach pavi/dist, von dort kommt es in die App (Contents/Helpers/Pavi.app). Mit
+#                           PAVI_PREBUILT=1 und vorhandenem pavi/dist/Pavi.app wird nicht neu gebaut.
 # Gebaut wird außerhalb von iCloud-„Dokumente“, weil iCloud Dateiattribute anhängt, die die Code-Signatur stören.
 set -euo pipefail
 
 ROOT="${0:A:h}"
 BUILD="$HOME/Library/Caches/pavi-build"
 APP_STAGE="$BUILD/Pavi.app"
-DEST="${PAVI_DEST:-$HOME/Applications}"
+DEST="${PAVI_DEST:-$HOME/Library/Application Support/com.agentstudio.app/Pavi}"
 TESTING_PLUGINS="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"
 
 cd "$ROOT"
@@ -21,6 +24,15 @@ if [[ "${1:-}" == "test" ]]; then
   extra=()
   [[ -d "$TESTING_PLUGINS" ]] && extra=(-Xswiftc -plugin-path -Xswiftc "$TESTING_PLUGINS")
   exec swift test --scratch-path "$BUILD" "${extra[@]}"
+fi
+
+if [[ "${1:-}" == "agent-studio" ]]; then
+  if [[ "${PAVI_PREBUILT:-}" == "1" && -d "$ROOT/dist/Pavi.app" ]]; then
+    echo "✓ Pavi liegt schon in $ROOT/dist/Pavi.app"
+    exit 0
+  fi
+  [[ "${TAURI_ENV_ARCH:-}" == "universal" ]] && export PAVI_UNIVERSAL=1
+  set -- bundle "$ROOT/dist"
 fi
 
 arch=()
@@ -61,7 +73,7 @@ if [[ "${1:-}" == "bundle" ]]; then
   exit 0
 fi
 
-echo "▸ Installiere nach $DEST/Pavi.app …"
+echo "▸ Lege Pavi in Agent Studio ab: $DEST/Pavi.app …"
 mkdir -p "$DEST"
 pkill -x Pavi 2>/dev/null && sleep 0.5 || true
 rm -rf "$DEST/Pavi.app"
