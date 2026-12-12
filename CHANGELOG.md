@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+- New: **the layouts are now really built differently**, not just other corners: **Modern** has one bar for menu and
+  options and the tools as a dock below the work area; **CLI** puts the menu as a status line at the bottom (like tmux)
+  and starts the options bar with a prompt; **Focus** has one slim bar and the tool rail waits at the left edge until you
+  point at it; **Mirrored** has the options bar below the work area; **Proton** shows the menus as a list in a sidebar on
+  the left, with the big action button on top. **Custom** combines all of it (menu bar top / bottom / sidebar / pill, one
+  or two bars, options bar top / bottom, tool rail left / right / bottom / floating, corners „Pill“). The previews in the
+  layout picker show the new structure.
+- New: **Knowunity** theme and layout, in the style of the Knowunity app: dark night blue with its lilac accent (dark
+  letters on lilac), pill buttons standing on a ledge, the menus as a floating pill tab bar at the bottom, the work area
+  and panels as big rounded cards, heavy headings. The app logo follows the theme.
+
 ## 1.10.0 — 2026-12-12
 - New: **Pavi can answer with ChatGPT.** Settings → **Pavi**: choose Pavi's AI — Claude (Claude Code) or ChatGPT (OpenAI's Codex CLI, with your ChatGPT account as in Settings → ChatGPT) — and a model for each. It holds for Pavi in the tab *Normal* (the voice assistant on the Mac; a change counts from the next question) and for Pavi in the other Studio apps. When the chosen AI is not there, Pavi takes the other one. Mac steering (open, osascript …) with ChatGPT runs in Codex's sandbox unless Pavi has full access.
 - New: **Pavi in every Studio app, without Agent Studio.** Until now the AI in the other Studio apps needed Agent Studio installed. The new shared files `src-tauri/src/pavilink.rs` and `shared-link/pavilink.js` let an app ask Pavi itself (Claude Code or Codex, run from the app with your own sign-in) — as a Pavi made for just the app's task (e.g. "proofread texts" in Markdown Studio): it may only read the files named, changes nothing, uses the internet only when asked and declines what doesn't belong to the task. "Send to Agent Studio" stays for bigger tasks. How to add it to an app: `shared-link/README.md`.
