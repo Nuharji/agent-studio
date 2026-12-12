@@ -191,9 +191,48 @@ pub fn pavi_build(app: AppHandle) -> Result<(), String> {
     }
 }
 
+/// Pavi's AI (Settings → Pavi): Claude or ChatGPT, for the Pavi app and Pavi in the other Studio apps
+/// (`Studio/pavi.json`, see pavilink.rs).
+#[tauri::command]
+pub fn pavi_ai_get(app: AppHandle) -> crate::pavilink::Settings { crate::pavilink::settings(&app) }
+
+/// Sets Pavi's AI: engine ("claude" / "chatgpt") and the models; the paths of the programs come from Agent Studio's own.
+#[tauri::command]
+pub fn pavi_ai_set(app: AppHandle, engine: String, claude_model: String, chatgpt_model: String) -> Result<crate::pavilink::Settings, String> {
+    let p = crate::pavilink::file(&app).ok_or("no config folder")?;
+    let mut s = crate::pavilink::read_from(&p);
+    s.engine = if engine == "chatgpt" { "chatgpt".into() } else { "claude".into() };
+    s.claude_model = clean_model(&claude_model);
+    s.chatgpt_model = clean_model(&chatgpt_model);
+    crate::pavilink::write_to(&p, &s)?;
+    // A running Pavi reads the file before each question; nothing else to tell it.
+    Ok(s)
+}
+
+/// A model name as it goes to a command line: letters, digits, ".", "-", "_" only.
+fn clean_model(m: &str) -> String {
+    m.trim().chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')).take(60).collect()
+}
+
+/// Agent Studio's own paths of `claude` and `codex` (Settings → Claude / ChatGPT) go to pavi.json too.
+pub fn share_paths(app: &AppHandle, claude: &str, codex: &str) {
+    let Some(p) = crate::pavilink::file(app) else { return };
+    let mut s = crate::pavilink::read_from(&p);
+    if s.claude == claude.trim() && s.codex == codex.trim() { return; }
+    s.claude = claude.trim().into();
+    s.codex = codex.trim().into();
+    let _ = crate::pavilink::write_to(&p, &s);
+}
+
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn models_are_cleaned() {
+        assert_eq!(clean_model(" gpt-6.1-sol "), "gpt-6.1-sol");
+        assert_eq!(clean_model("sonnet; rm -rf ~"), "sonnetrm-rf");
+    }
 
     #[test]
     fn socket_is_in_pavis_folder() {

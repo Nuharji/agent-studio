@@ -429,6 +429,14 @@ struct SettingsView: View {
 
     private var claude: some View {
         Form {
+            Section("KI") {
+                let ai = PaviAISettings.load()
+                Text(ai.wantsChatGPT
+                     ? "Pavi antwortet mit ChatGPT (Codex), wenn es eingerichtet ist – sonst mit Claude Code."
+                     : "Pavi antwortet mit Claude Code.")
+                Text("Ändern in Agent Studio → Einstellungen → Pavi. Dort lässt sich auch ChatGPT anbinden; die Einstellung gilt auch für Pavi in den anderen Studio-Apps.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Claude Code") {
                 TextField("Pfad zur claude-CLI (leer = automatisch suchen)", text: $settings.claudePath)
                 if let found = locator.found {

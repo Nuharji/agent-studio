@@ -748,3 +748,41 @@ private let globalPlugin = PluginManifest(
     #expect(KeyCombo.parseSequence("g x")?.count == 2)
     #expect(KeyCombo.parseSequence("tab") == [KeyCombo(modifiers: [], key: .code(48, numericPad: false))])
 }
+
+// MARK: - Pavis KI: Claude oder ChatGPT
+
+@Test func paviAISettingsAreRead() {
+    let s = PaviAISettings.parse(Data(#"{"engine":"chatgpt","chatgptModel":"gpt-6.1-sol","claude":"","extra":1}"#.utf8))
+    #expect(s.wantsChatGPT && s.chatgptModel == "gpt-6.1-sol" && s.claudeModel == "")
+    #expect(PaviAISettings.parse(Data("kaputt".utf8)) == PaviAISettings())
+    #expect(PaviAISettings.fileURL.path.hasSuffix("Library/Application Support/Studio/pavi.json"))
+}
+
+@Test func paviEngineFallsBack() {
+    #expect(PaviEngine.pick(wantsChatGPT: true, claude: true, codex: true) == .chatgpt)
+    #expect(PaviEngine.pick(wantsChatGPT: true, claude: true, codex: false) == .claude)
+    #expect(PaviEngine.pick(wantsChatGPT: false, claude: false, codex: true) == .chatgpt)
+    #expect(PaviEngine.pick(wantsChatGPT: false, claude: false, codex: false) == nil)
+}
+
+@Test func codexOutputBecomesPaviEvents() {
+    #expect(CodexStreamParser.parse(line: #"{"type":"thread.started","thread_id":"t1"}"#) == [.sessionStarted(id: "t1")])
+    #expect(CodexStreamParser.parse(line: #"{"type":"item.completed","item":{"type":"agent_message","text":"Es ist zwölf Uhr."}}"#)
+            == [.assistantText("Es ist zwölf Uhr.")])
+    #expect(CodexStreamParser.parse(line: #"{"type":"item.started","item":{"type":"command_execution","command":"date"}}"#) == [.toolUse(name: "Befehl")])
+    #expect(CodexStreamParser.parse(line: #"{"type":"turn.completed","usage":{}}"#) == [.result(text: "", sessionId: nil, isError: false)])
+    #expect(CodexStreamParser.parse(line: #"{"type":"turn.failed","error":{"message":"nope"}}"#) == [.result(text: "nope", sessionId: nil, isError: true)])
+    #expect(CodexStreamParser.parse(line: "kein json").isEmpty)
+}
+
+@Test func codexArguments() {
+    let a = CodexStreamParser.arguments(systemPrompt: "Du bist \"Pavi\"", model: "gpt-6.1-sol", extraDirs: ["/tmp/x"],
+                                        fullAccess: false, web: true, resume: "t1")
+    #expect(a.first == "exec" && a.last == "-")
+    #expect(a.contains("workspace-write") && a.contains("/tmp/x") && !a.contains("--dangerously-bypass-approvals-and-sandbox"))
+    #expect(a.contains(#"developer_instructions="Du bist \"Pavi\"""#))
+    #expect(a.contains("web_search=\"live\""))
+    #expect(Array(a.suffix(3)) == ["resume", "t1", "-"])
+    let full = CodexStreamParser.arguments(systemPrompt: "x", model: "chatgpt", extraDirs: [], fullAccess: true, web: false, resume: nil)
+    #expect(full.contains("--dangerously-bypass-approvals-and-sandbox") && !full.contains("--model") && !full.contains("--sandbox"))
+}

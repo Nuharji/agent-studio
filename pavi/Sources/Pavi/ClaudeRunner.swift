@@ -1,9 +1,12 @@
 import Foundation
 import PaviCore
 
-/// Startet Claude Code headless (`claude -p`) und liefert die Antwort Stück für Stück.
+/// Startet Claude Code headless (`claude -p`) – oder ChatGPT über OpenAIs Codex-CLI (`codex exec`), wenn das in
+/// Agent Studio → Einstellungen → Pavi so eingestellt ist – und liefert die Antwort Stück für Stück.
 final class ClaudeRunner {
     private(set) var sessionId: String?
+    /// Mit welcher KI das laufende Gespräch geführt wird (ein Wechsel beginnt ein neues).
+    private var sessionEngine: PaviEngine?
     private var lastUse: Date?
     private var process: Process?
 
@@ -47,7 +50,7 @@ final class ClaudeRunner {
 
     enum RunnerError: LocalizedError {
         case notFound
-        var errorDescription: String? { "Claude Code wurde nicht gefunden. Trag den Pfad in den Einstellungen ein." }
+        var errorDescription: String? { "Weder Claude Code noch ChatGPT (Codex) wurden gefunden. Trag den Pfad in den Einstellungen ein." }
     }
 
     var isRunning: Bool { process?.isRunning ?? false }
@@ -74,6 +77,10 @@ final class ClaudeRunner {
         var pluginContext: String? = nil
         /// MCP-Konfiguration aus Plugins.
         var mcpConfig: String? = nil
+        /// Welche KI antwortet (Agent Studio → Einstellungen → Pavi).
+        var engine: PaviEngine = .claude
+        /// Internet erlaubt (für ChatGPT; bei Claude regeln das die erlaubten Werkzeuge).
+        var web: Bool = true
     }
 
     /// - onEvent: jedes Ereignis (Main-Thread)
@@ -85,6 +92,8 @@ final class ClaudeRunner {
             sessionId = nil
         }
         lastUse = Date()
+        if sessionEngine != options.engine { sessionId = nil }
+        sessionEngine = options.engine
         run(prompt, options: options, resume: sessionId, onEvent: onEvent, onFinish: onFinish)
     }
 
@@ -94,19 +103,27 @@ final class ClaudeRunner {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: options.executable)
         // --include-partial-messages: Text kommt Stück für Stück → Pavi kann schon vorlesen, während Claude schreibt.
-        var args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-                    "--append-system-prompt", Self.systemPrompt(userName: options.userName, memories: options.memories,
-                                                                pluginContext: options.pluginContext)]
-        if let mcp = options.mcpConfig { args += ["--mcp-config", mcp] }
-        for dir in options.extraDirs { args += ["--add-dir", dir] }
-        if !options.model.isEmpty { args += ["--model", options.model] }
-        if options.fullAccess {
-            args += ["--dangerously-skip-permissions"]
-        } else if !options.allowedTools.isEmpty {
-            args += ["--allowedTools", options.allowedTools]
+        let system = Self.systemPrompt(userName: options.userName, memories: options.memories, pluginContext: options.pluginContext)
+        let chatgpt = options.engine == .chatgpt
+        let parse: (String) -> [ClaudeEvent] = chatgpt ? CodexStreamParser.parse(line:) : ClaudeStreamParser.parse(line:)
+        let aiName = options.engine.displayName
+        if chatgpt {
+            p.arguments = CodexStreamParser.arguments(systemPrompt: system, model: options.model, extraDirs: options.extraDirs,
+                                                      fullAccess: options.fullAccess, web: options.web, resume: resume)
+        } else {
+            var args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+                        "--append-system-prompt", system]
+            if let mcp = options.mcpConfig { args += ["--mcp-config", mcp] }
+            for dir in options.extraDirs { args += ["--add-dir", dir] }
+            if !options.model.isEmpty { args += ["--model", options.model] }
+            if options.fullAccess {
+                args += ["--dangerously-skip-permissions"]
+            } else if !options.allowedTools.isEmpty {
+                args += ["--allowedTools", options.allowedTools]
+            }
+            if let resume { args += ["--resume", resume] }
+            p.arguments = args
         }
-        if let resume { args += ["--resume", resume] }
-        p.arguments = args
         let dir = (options.workDir as NSString).expandingTildeInPath
         p.currentDirectoryURL = URL(fileURLWithPath: FileManager.default.fileExists(atPath: dir) ? dir : NSHomeDirectory())
         p.environment = Self.environment()
@@ -133,7 +150,7 @@ final class ClaudeRunner {
                 if let line = String(data: lineData, encoding: .utf8) { lines.append(line) }
             }
             lock.unlock()
-            let events = lines.flatMap(ClaudeStreamParser.parse(line:))
+            let events = lines.flatMap(parse)
             guard !events.isEmpty else { return }
             DispatchQueue.main.async {
                 for e in events {
@@ -168,7 +185,7 @@ final class ClaudeRunner {
             let tail = String(data: buffer, encoding: .utf8) ?? ""
             let err = String(data: errText, encoding: .utf8) ?? ""
             lock.unlock()
-            let tailEvents = tail.split(separator: "\n").flatMap { ClaudeStreamParser.parse(line: String($0)) }
+            let tailEvents = tail.split(separator: "\n").flatMap { parse(String($0)) }
             let status = proc.terminationStatus
             let reason = proc.terminationReason
             DispatchQueue.main.async {
@@ -186,7 +203,7 @@ final class ClaudeRunner {
                     return
                 }
                 let msg = err.trimmingCharacters(in: .whitespacesAndNewlines)
-                onFinish(msg.isEmpty ? "Claude Code wurde ohne Antwort beendet (Status \(status))." : String(msg.prefix(300)))
+                onFinish(msg.isEmpty ? "\(aiName) wurde ohne Antwort beendet (Status \(status))." : String(msg.prefix(300)))
             }
         }
 
@@ -194,7 +211,7 @@ final class ClaudeRunner {
             try p.run()
         } catch {
             timeout.cancel()
-            onFinish("Claude Code konnte nicht gestartet werden: \(error.localizedDescription)")
+            onFinish("\(aiName) konnte nicht gestartet werden: \(error.localizedDescription)")
             return
         }
         process = p
@@ -219,6 +236,31 @@ final class ClaudeRunner {
         env["PATH"] = (current + extra.filter { !current.contains($0) }).joined(separator: ":")
         env["HOME"] = home
         return env
+    }
+
+    /// Sucht OpenAIs Codex-CLI (für ChatGPT): eigener Pfad (aus Agent Studio) → übliche Installationsorte → Codex-App.
+    static func locateCodex(custom: String) -> String? {
+        let fm = FileManager.default
+        let home = NSHomeDirectory()
+        let customPath = (custom as NSString).expandingTildeInPath
+        if !customPath.isEmpty, fm.isExecutableFile(atPath: customPath) { return customPath }
+        let candidates = ["\(home)/.local/bin/codex", "/opt/homebrew/bin/codex", "/usr/local/bin/codex",
+                          "\(home)/.npm-global/bin/codex", "\(home)/.bun/bin/codex",
+                          "/Applications/Codex.app/Contents/Resources/codex"]
+        return candidates.first(where: fm.isExecutableFile(atPath:))
+    }
+
+    /// Welche KI Pavi jetzt nimmt und wo ihr Programm liegt: die in Agent Studio eingestellte, wenn sie da ist, sonst
+    /// die andere. Das Modell aus Agent Studio gilt, wenn dort eins gewählt ist, sonst Pavis eigenes (nur Claude).
+    static func pick(claudePath: String, claudeModel: String) -> (engine: PaviEngine, executable: String, model: String)? {
+        let ai = PaviAISettings.load()
+        let claude = locate(custom: claudePath.isEmpty ? ai.claude : claudePath)
+        let codex = locateCodex(custom: ai.codex)
+        switch PaviEngine.pick(wantsChatGPT: ai.wantsChatGPT, claude: claude != nil, codex: codex != nil) {
+        case .chatgpt?: return (.chatgpt, codex!, ai.chatgptModel)
+        case .claude?: return (.claude, claude!, ai.claudeModel.isEmpty ? claudeModel : ai.claudeModel)
+        case nil: return nil
+        }
     }
 
     /// Sucht die Claude-Code-CLI: eigener Pfad → übliche Installationsorte → von der Claude-Desktop-App mitgelieferte Version.

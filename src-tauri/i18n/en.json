@@ -814,7 +814,7 @@
  "a.modeCoding": "Tab “Coding” (projects)",
  "pv.checking": "Looking for Pavi …",
  "pv.macOnly": "Pavi is only on the Mac",
- "pv.macOnlyHint": "The tab “Normal” is Pavi: hand gestures in front of the webcam and a voice assistant with Claude. Pavi needs Apple's Vision and Speech frameworks, so it runs on macOS only. “Coding” works everywhere.",
+ "pv.macOnlyHint": "The tab “Normal” is Pavi: hand gestures in front of the webcam and a voice assistant with Claude or ChatGPT. Pavi needs Apple's Vision and Speech frameworks, so it runs on macOS only. “Coding” works everywhere.",
  "pv.notRunning": "Pavi is not running",
  "pv.starting": "Starting Pavi …",
  "pv.notRunningHint": "Pavi is your assistant for everything but code: use the Mac with hand gestures, ask “Hey Pavi”, timers, music, routines. It keeps running beside Agent Studio in the menu bar and the notch, even when this window is closed.",
@@ -876,5 +876,17 @@
  "pv.again": "Ask again",
  "pv.busy": "Pavi is busy — say “Stopp” or wait a moment.",
  "pv.failed": "That did not work",
- "pv.foot": "Pavi keeps running when Agent Studio is closed: ✋ in the menu bar, ⌃⌥ Space to speak, ⌃⌥ G for gestures. For apps and code switch to “Coding” (Ctrl+Shift+2)."
+ "pv.foot": "Pavi keeps running when Agent Studio is closed: ✋ in the menu bar, ⌃⌥ Space to speak, ⌃⌥ G for gestures. For apps and code switch to “Coding” (Ctrl+Shift+2).",
+ "set.pavi": "Pavi",
+ "pset.engine": "Pavi's AI",
+ "pset.hint": "Which AI answers for Pavi — in the Normal tab (the voice assistant on the Mac) and as Pavi in the other Studio apps. Pavi uses the sign-in of Claude Code or ChatGPT (Codex) on this computer; when the chosen AI is not there, Pavi takes the other one.",
+ "pset.claude": "Claude (Claude Code)",
+ "pset.chatgpt": "ChatGPT (Codex)",
+ "pset.claudeModel": "Model when Claude answers",
+ "pset.chatgptModel": "Model when ChatGPT answers",
+ "pset.gptMissing": "Codex was not found — until it is set up, Claude answers.",
+ "pset.gptSignIn": "Nobody is signed in to ChatGPT yet — until then, Claude answers.",
+ "pset.apps": "Pavi in the Studio apps",
+ "pset.appsHint": "Markdown, PDF, Data, Slides, Plan Studio and the other apps ask Pavi directly — Agent Studio does not have to be installed for that. There Pavi is only there for the app's task (e.g. proofreading), may only read the files named and changes nothing. Bigger tasks still go with \"Send to Agent Studio\".",
+ "pset.saved": "Pavi's AI saved"
 }

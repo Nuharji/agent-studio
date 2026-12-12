@@ -13,6 +13,7 @@ mod runs;
 mod mcp;
 mod mcp_tools;
 mod pavi;
+mod pavilink;
 mod project;
 mod shared;
 mod slash;
@@ -42,8 +43,11 @@ fn config_load(app: AppHandle) -> Option<String> {
 
 #[tauri::command]
 fn config_save(app: AppHandle, content: String, claude: String, codex: Option<String>) -> Result<(), String> {
+    let codex = codex.unwrap_or_default();
+    // Pavi (the app and Pavi in the other Studio apps) finds the programs where Agent Studio does.
+    pavi::share_paths(&app, &claude, &codex);
     *app.state::<runs::Agent>().claude.lock().unwrap() = claude;
-    *app.state::<runs::Agent>().codex.lock().unwrap() = codex.unwrap_or_default();
+    *app.state::<runs::Agent>().codex.lock().unwrap() = codex;
     let p = runs::dir(&app).join("config.json");
     let tmp = p.with_extension("json.tmp");
     fs::write(&tmp, content).map_err(|e| e.to_string())?;
@@ -494,6 +498,11 @@ fn main() {
             pavi::pavi_call,
             pavi::pavi_launch,
             pavi::pavi_build,
+            pavi::pavi_ai_get,
+            pavi::pavi_ai_set,
+            pavilink::pavi_ai_status,
+            pavilink::pavi_ai_ask,
+            pavilink::pavi_ai_stop,
             config_load,
             config_save,
             claude_status,

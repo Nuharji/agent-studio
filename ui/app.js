@@ -1276,6 +1276,17 @@ async function checkCodex() {
   codexInfo = {...await invoke('codex_status', {own: cfg.codex || ''}).catch(() => ({path: null, version: '', loggedIn: false, how: ''})), checked: true};
   if (booted) { if (settings.view === 'inbox' || settings.view === 'chats') renderView(); if (settingsOpen) renderSettings(); }
 }
+/* Pavi's AI (Settings → Pavi): Claude or ChatGPT, for the Pavi app and Pavi in the other Studio apps (pavilink.rs). */
+let paviAI = {engine: '', claudeModel: '', chatgptModel: '', loaded: false};
+async function loadPaviAI() {
+  if (!invoke) return;
+  paviAI = {...await invoke('pavi_ai_get').catch(() => ({})), loaded: true};
+  if (settingsOpen && prefsSection === 'pavi') renderSettings();
+}
+function savePaviAI() {
+  invoke('pavi_ai_set', {engine: paviAI.engine || 'claude', claudeModel: paviAI.claudeModel || '', chatgptModel: paviAI.chatgptModel || ''})
+    .then(v => { paviAI = {...v, loaded: true}; toast(t('pset.saved')); }).catch(e => toast(String(e)));
+}
 let loginOut = '', loginBusy = false;
 async function login(cmd = 'login_start', own = cfg.claude) {
   if (!invoke) return;
@@ -1459,6 +1470,7 @@ function openSettings(section) {
   settingsOpen = true; renderSettings();
   if (section === 'claude' || !claude.checked) checkClaude();
   if (section === 'chatgpt' || !codexInfo.checked) checkCodex();
+  if (!paviAI.loaded) loadPaviAI();
 }
 function renderSettings() {
   const opt = (v, label, c) => `<option value="${v}"${String(v) === String(c) ? ' selected' : ''}>${esc(label)}</option>`;
@@ -1496,6 +1508,15 @@ function renderSettings() {
         : `<p class="hint">${esc(t('gpt.signInHint'))}</p><p><button class="btn-sm primary" data-cl="loginCodex"${loginBusy ? ' disabled' : ''}>${esc(loginBusy ? t('cl.loginBusy') : t('cl.login'))}</button></p>`) : ''}
       ${loginOut || loginBusy ? `<div class="login-out" id="loginOut">${esc(loginOut || '…')}</div>` : ''}
       <p class="hint">${esc(t('gpt.privacy'))}</p><p class="hint">${esc(t('gpt.rights'))}</p>`}`,
+    pavi: `<h3>${esc(t('pset.engine'))}</h3><p class="hint">${esc(t('pset.hint'))}</p>
+      ${!invoke ? `<p class="hint">${esc(t('ui.appOnly'))}</p>` : `
+      <select class="wide-sel" data-set="paviEngine">${opt('claude', t('pset.claude'), paviAI.engine === 'chatgpt' ? '' : 'claude')}${opt('chatgpt', t('pset.chatgpt'), paviAI.engine === 'chatgpt' ? 'chatgpt' : '')}</select>
+      ${paviAI.engine === 'chatgpt' && codexInfo.checked && !(codexInfo.path && codexInfo.loggedIn) ? `<p class="hint" style="color:var(--danger)">${esc(t(codexInfo.path ? 'pset.gptSignIn' : 'pset.gptMissing'))} <button class="btn-sm" data-sec="chatgpt">${esc(t('set.chatgpt'))}</button></p>` : ''}
+      <h3>${esc(t('cl.model'))}</h3>
+      <div class="ed-field" style="max-width:420px"><label>${esc(t('pset.claudeModel'))}</label><select class="wide-sel" data-set="paviClaudeModel">${MODEL_OPTS.filter(m => !isCodex(m)).map(m => opt(m, m ? t('model.' + m) : t('model.default'), paviAI.claudeModel || '')).join('')}</select></div>
+      <div class="ed-field" style="max-width:420px"><label>${esc(t('pset.chatgptModel'))}</label><select class="wide-sel" data-set="paviChatgptModel">${MODEL_OPTS.filter(isCodex).map(m => opt(m === 'chatgpt' ? '' : m, t('model.' + m), paviAI.chatgptModel || '')).join('')}</select></div>
+      <h3>${esc(t('pset.apps'))}</h3><p class="hint">${esc(t('pset.appsHint'))}</p>
+      <p class="hint">${esc(t(paviAI.engine === 'chatgpt' ? 'gpt.privacy' : 'cl.privacy'))}</p>`}`,
     control: `<h3>${esc(t('ctl.rules'))}</h3><p class="hint">${esc(t('ctl.rulesHint'))}</p>
       <div class="ed-field" style="max-width:620px"><textarea data-set="rules" style="height:140px" placeholder="${esc(t('ctl.rulesPh'))}">${esc(cfg.rules || '')}</textarea></div>
       <h3>${esc(t('ctl.limit'))}</h3><p class="hint">${esc(t('ctl.limitHint'))}</p>
@@ -1510,7 +1531,7 @@ function renderSettings() {
        <div class="theme-name">${esc(t('theme.' + th))}<span>${settings.theme === th ? '&#10003;' : ''}</span></div></button>`).join('') + '</div>' + (window.Shared ? Shared.layoutHeading() : ''),
     keys: '<div id="keysBox"></div>'
   };
-  const sections = ['general', 'claude', 'chatgpt', 'control', 'appearance', 'keys'];
+  const sections = ['general', 'claude', 'chatgpt', 'pavi', 'control', 'appearance', 'keys'];
   $('#modalBody').innerHTML = `<div class="prefs"><nav>${sections.map(s => `<button data-sec="${s}" class="${s === prefsSection ? 'active' : ''}">${esc(t('set.' + s))}</button>`).join('')}</nav>
     <section>${body[prefsSection]}</section></div>`;
   if (prefsSection === 'keys') Shortcuts.editor($('#keysBox'), {MENUS, keys: settings.keys || {}, t, fmtKey, comboOf, label: a => t('a.' + a),
@@ -1540,6 +1561,9 @@ function renderSettings() {
     if (k === 'linkLevel') { cfg.link.level = e.target.value; saveCfg(); return; }
     if (k === 'dailyMinutes') { cfg.dailyMinutes = +e.target.value; limitNoted = false; saveCfg(); updateStatus(); renderSettings(); return; }
     if (k === 'model') { cfg.model = e.target.value; saveCfg(); return; }
+    if (k === 'paviEngine') { paviAI.engine = e.target.value; savePaviAI(); renderSettings(); return; }
+    if (k === 'paviClaudeModel') { paviAI.claudeModel = e.target.value; savePaviAI(); return; }
+    if (k === 'paviChatgptModel') { paviAI.chatgptModel = e.target.value; savePaviAI(); return; }
     if (k === 'claude') { cfg.claude = e.target.value.trim(); saveCfg(); checkClaude(); }
     if (k === 'codex') { cfg.codex = e.target.value.trim(); saveCfg(); checkCodex(); }
   };

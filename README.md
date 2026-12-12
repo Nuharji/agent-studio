@@ -27,6 +27,16 @@ one line of JSON per request — `pavi/Sources/Pavi/ControlServer.swift`, `src-t
 `~/Applications/Pavi.app` if that one can be steered, otherwise the one inside the app (`Contents/Helpers/Pavi.app`,
 macOS release). In a development build "Build Pavi" runs `pavi/build.sh` (needs the Xcode Command Line Tools).
 
+## Pavi in every Studio app, with Claude or ChatGPT (1.10)
+- **Settings → Pavi** chooses Pavi's AI: **Claude** (Claude Code) or **ChatGPT** (OpenAI's Codex CLI with your ChatGPT
+  account, see Settings → ChatGPT), and a model for each. It holds for Pavi in the tab *Normal* and for Pavi in the other
+  Studio apps; when the chosen AI is not there, Pavi takes the other one. The setting is `Studio/pavi.json` next to
+  `shared.json` (macOS: `~/Library/Application Support/Studio/pavi.json`), read before every question.
+- **Pavi in the other apps without Agent Studio:** `src-tauri/src/pavilink.rs` and `shared-link/pavilink.js` are the
+  same files in every Studio app (like `agentlink.rs`). The app runs Claude Code or Codex itself — so Agent Studio does
+  not have to be installed — as a Pavi made for just the app's task: read-only (the files named), no internet unless
+  asked, no changes; the app takes over the answer. Adding it to an app: [`shared-link/README.md`](shared-link/README.md).
+
 ## Features (1.0)
 - **Projects** in the sidebar, an **Overview** of all apps (version, branch, open tasks, changes, what runs). Add a folder
   (Ctrl+O) — Agent Studio reads name, version, stack, commands, git state and README / STATUS / CHANGELOG; a folder with

@@ -814,7 +814,7 @@
  "a.modeCoding": "Tab „Coding“ (Projekte)",
  "pv.checking": "Suche Pavi …",
  "pv.macOnly": "Pavi gibt es nur auf dem Mac",
- "pv.macOnlyHint": "Der Tab „Normal“ ist Pavi: Gesten vor der Webcam und ein Sprachassistent mit Claude. Pavi braucht Apples Vision- und Sprach-Frameworks und läuft deshalb nur unter macOS. „Coding“ funktioniert überall.",
+ "pv.macOnlyHint": "Der Tab „Normal“ ist Pavi: Gesten vor der Webcam und ein Sprachassistent mit Claude oder ChatGPT. Pavi braucht Apples Vision- und Sprach-Frameworks und läuft deshalb nur unter macOS. „Coding“ funktioniert überall.",
  "pv.notRunning": "Pavi läuft nicht",
  "pv.starting": "Pavi startet …",
  "pv.notRunningHint": "Pavi ist dein Assistent für alles außerhalb vom Code: Mac per Handgesten bedienen, „Hey Pavi“ fragen, Timer, Musik, Routinen. Er läuft neben Agent Studio in der Menüleiste und am Notch weiter, auch wenn dieses Fenster zu ist.",
@@ -876,5 +876,17 @@
  "pv.again": "Nochmal fragen",
  "pv.busy": "Pavi ist gerade beschäftigt – sag „Stopp“ oder warte kurz.",
  "pv.failed": "Das hat nicht geklappt",
- "pv.foot": "Pavi läuft weiter, auch wenn Agent Studio zu ist: ✋ in der Menüleiste, ⌃⌥ Leertaste zum Sprechen, ⌃⌥ G für die Gesten. Für Apps und Code wechsle zu „Coding“ (Strg+Umschalt+2)."
+ "pv.foot": "Pavi läuft weiter, auch wenn Agent Studio zu ist: ✋ in der Menüleiste, ⌃⌥ Leertaste zum Sprechen, ⌃⌥ G für die Gesten. Für Apps und Code wechsle zu „Coding“ (Strg+Umschalt+2).",
+ "set.pavi": "Pavi",
+ "pset.engine": "Pavis KI",
+ "pset.hint": "Welche KI Pavi antworten lässt — im Tab „Normal“ (Sprachassistent am Mac) und als Pavi in den anderen Studio-Apps. Pavi nimmt die Anmeldung von Claude Code bzw. ChatGPT (Codex) auf diesem Computer; ist die gewählte KI nicht da, nimmt Pavi die andere.",
+ "pset.claude": "Claude (Claude Code)",
+ "pset.chatgpt": "ChatGPT (Codex)",
+ "pset.claudeModel": "Modell, wenn Claude antwortet",
+ "pset.chatgptModel": "Modell, wenn ChatGPT antwortet",
+ "pset.gptMissing": "Codex wurde nicht gefunden — bis es eingerichtet ist, antwortet Claude.",
+ "pset.gptSignIn": "Bei ChatGPT ist noch niemand angemeldet — bis dahin antwortet Claude.",
+ "pset.apps": "Pavi in den Studio-Apps",
+ "pset.appsHint": "Markdown, PDF, Data, Slides, Plan Studio und die anderen Apps fragen Pavi direkt — Agent Studio muss dafür nicht installiert sein. Dort ist Pavi nur für die Aufgabe der App da (z. B. Texte gegenlesen), darf nur die genannten Dateien lesen und nichts ändern. Größere Aufträge gehen weiter mit „An Agent Studio senden“.",
+ "pset.saved": "Pavis KI gespeichert"
 }

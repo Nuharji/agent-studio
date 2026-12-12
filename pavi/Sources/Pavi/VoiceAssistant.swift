@@ -688,11 +688,12 @@ final class VoiceAssistant: ObservableObject {
     }
 
     private func askClaude(_ text: String, extraDir: String? = nil) {
-        guard let exe = ClaudeRunner.locate(custom: settings.claudePath) else {
+        guard let ai = ClaudeRunner.pick(claudePath: settings.claudePath, claudeModel: settings.claudeModel) else {
             errorMessage = ClaudeRunner.RunnerError.notFound.localizedDescription
-            reply("Ich finde Claude Code nicht\(n). Bitte trag den Pfad in den Einstellungen ein.")
+            reply("Ich finde weder Claude Code noch ChatGPT\(n). Bitte richte eins davon in Agent Studio ein.")
             return
         }
+        let exe = ai.executable
         askGeneration += 1
         let gen = askGeneration
         state = .thinking
@@ -708,9 +709,11 @@ final class VoiceAssistant: ObservableObject {
         if extraDir != nil && !tools.split(separator: ",").contains(where: { $0.trimmingCharacters(in: .whitespaces) == "Read" }) {
             tools += tools.isEmpty ? "Read" : ",Read"
         }
-        var opts = ClaudeRunner.Options(executable: exe, model: settings.claudeModel, workDir: settings.claudeWorkDir,
+        var opts = ClaudeRunner.Options(executable: exe, model: ai.model, workDir: settings.claudeWorkDir,
                                         allowedTools: tools, fullAccess: settings.claudeFullAccess,
                                         userName: settings.trimmedName, memories: memory.texts)
+        opts.engine = ai.engine
+        opts.web = tools.contains("WebSearch") || tools.contains("WebFetch")
         if let extraDir { opts.extraDirs = [extraDir] }
         opts.pluginContext = plugins.claudeContext()
         opts.mcpConfig = plugins.mcpConfigPath()
@@ -759,7 +762,7 @@ final class VoiceAssistant: ObservableObject {
             if let error {
                 self.errorMessage = error
                 self.response = error
-                self.speak("Tut mir leid\(self.n), Claude Code hat nicht geantwortet.")
+                self.speak("Tut mir leid\(self.n), \(ai.engine == .chatgpt ? "ChatGPT" : "Claude") hat nicht geantwortet.")
             } else if !self.speaker.isSpeaking {
                 self.answerDone()
             }
