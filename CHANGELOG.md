@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Fix: **Pavi did not start** ("Pavi wurde gestartet, antwortet aber nicht"). Since Pavi lives inside Agent Studio, macOS
+  asks Agent Studio's Info.plist — not Pavi's — why the camera and microphone are needed, and ended Pavi at once because
+  the texts were missing. They are now in Agent Studio's Info.plist (`src-tauri/Info.plist`). If Pavi still ends right
+  after the start, Agent Studio says so within ~2 s (with the reason from the crash report) instead of waiting 10 s.
 - Knowunity design: **its own app icon with Pavi**, the new mascot of the Studio AI (a round blue glow ball with big eyes,
   a waving arm and a star on its antenna) on the lilac tile, with the app's letters as a white badge — in the Dock /
   taskbar; in the window Pavi peeks out of the big logo tile (applogo.js, the same in every app).

@@ -138,11 +138,37 @@ mod mac {
         if running() { quit_all(); }
         let ok = Command::new("/usr/bin/open").arg("-g").arg(&app).status().map(|s| s.success()).unwrap_or(false);
         if !ok { return Err("Pavi ließ sich nicht starten".into()); }
+        let started = std::time::SystemTime::now();
+        let mut gone = 0;
         for _ in 0..50 {
             std::thread::sleep(Duration::from_millis(200));
             if call(&serde_json::json!({"cmd": "status"})).is_ok() { return Ok(()); }
+            // Pavi ended right after the start (a crash): say so at once instead of waiting 10 s.
+            gone = if running() { 0 } else { gone + 1 };
+            if gone >= 8 { return Err(crash_reason(started)); }
         }
         Err("Pavi wurde gestartet, antwortet aber nicht".into())
+    }
+
+    /// Why Pavi ended right after the start, from macOS' crash report (written after `since`), if there is one.
+    fn crash_reason(since: std::time::SystemTime) -> String {
+        let dir = home().join("Library/Logs/DiagnosticReports");
+        let report = std::fs::read_dir(&dir).into_iter().flatten().flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with("Pavi"))
+            .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+            .filter(|(t, _)| *t >= since)
+            .max_by_key(|(t, _)| *t)
+            .and_then(|(_, p)| std::fs::read_to_string(p).ok());
+        crash_text(report.as_deref())
+    }
+
+    pub fn crash_text(report: Option<&str>) -> String {
+        match report {
+            Some(r) if r.contains("UsageDescription") => "Pavi ist beim Start abgestürzt: macOS hat den Zugriff auf Kamera/Mikrofon \
+                gesperrt, weil dieser Agent-Studio-Version die nötigen Angaben fehlen. Installiere die aktuelle Version von Agent Studio.".into(),
+            Some(_) => "Pavi ist beim Start abgestürzt (Absturzbericht in ~/Library/Logs/DiagnosticReports).".into(),
+            None => "Pavi hat sich gleich nach dem Start wieder beendet.".into(),
+        }
     }
 }
 
@@ -309,6 +335,22 @@ mod tests {
             assert!(!p.starts_with(home.join("Applications")), "{p:?}");
         }
         assert!(mac::dev_app().ends_with("Application Support/com.agentstudio.app/Pavi/Pavi.app"));
+    }
+
+    #[test]
+    fn crash_is_explained() {
+        assert!(mac::crash_text(Some("must contain an NSCameraUsageDescription key")).contains("Kamera"));
+        assert!(mac::crash_text(Some("EXC_BAD_ACCESS")).contains("abgestürzt"));
+        assert!(mac::crash_text(None).contains("beendet"));
+    }
+
+    /// Pavi runs inside Agent Studio, so macOS asks Agent Studio's Info.plist for the camera / microphone texts.
+    #[test]
+    fn agent_studio_explains_pavis_privacy_access() {
+        let plist = include_str!("../Info.plist");
+        for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"] {
+            assert!(plist.contains(key), "{key} missing in src-tauri/Info.plist");
+        }
     }
 
     #[test]
