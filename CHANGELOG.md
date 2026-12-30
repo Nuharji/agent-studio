@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.1 — 2026-12-30
 - Fix: **Pavi did not start** ("Pavi wurde gestartet, antwortet aber nicht"). Since Pavi lives inside Agent Studio, macOS
   asks Agent Studio's Info.plist — not Pavi's — why the camera and microphone are needed, and ended Pavi at once because
   the texts were missing. They are now in Agent Studio's Info.plist (`src-tauri/Info.plist`). If Pavi still ends right
