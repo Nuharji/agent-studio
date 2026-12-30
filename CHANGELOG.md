@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Fix: **the project list in the sidebar scrolls again** in the layouts Modern and Knowunity (and Custom with floating
+  panels). With many projects the lower ones and "New app" could not be reached.
+
 ## 1.12.1 — 2026-12-30
 - Fix: **Pavi did not start** ("Pavi wurde gestartet, antwortet aber nicht"). Since Pavi lives inside Agent Studio, macOS
   asks Agent Studio's Info.plist — not Pavi's — why the camera and microphone are needed, and ended Pavi at once because

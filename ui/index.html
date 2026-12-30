@@ -651,6 +651,8 @@ body{grid-template-columns:minmax(0,1fr)}
 /* Sidebar: the places and the projects */
 .side{background:var(--chrome);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:stretch;padding:8px 6px;gap:1px;overflow-y:auto;min-height:0}
 html[data-l-flex] .main>.side.tools{width:224px}
+/* Floating panels (Modern, Knowunity) clip the tool rail (layouts.css); the project list must still scroll. */
+html[data-l-float="on"] body:not(.ah) .main>.side.tools{overflow:hidden auto}
 .side button{display:flex;align-items:center;gap:9px;width:100%;background:none;border:1px solid transparent;border-radius:var(--radius);padding:5px 8px;text-align:left;cursor:pointer;color:var(--text);min-height:30px}
 .side button:hover{background:var(--hover)}
 .side button.on{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--strong);font-weight:600}
