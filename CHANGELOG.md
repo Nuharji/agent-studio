@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.12.2 — 2027-01-02
+- Brings the **Pavi start fix** of 1.12.1 (see below) to the Mac: 1.12.1 was never published, because GitHub had no free
+  Mac to build it on.
 - Fix: **the project list in the sidebar scrolls again** in the layouts Modern and Knowunity (and Custom with floating
   panels). With many projects the lower ones and "New app" could not be reached.
 
