@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.12.2 — 2027-01-02
-- Brings the **Pavi start fix** of 1.12.1 (see below) to the Mac: 1.12.1 was never published, because GitHub had no free
-  Mac to build it on.
+## 1.12.3 — 2027-01-02
+- Brings the **Pavi start fix** of 1.12.1 (see below) to the Mac: 1.12.1 and 1.12.2 were never published, because GitHub
+  had no free Apple Silicon Mac to build them on. The Mac version is now built on an Intel Mac (still universal).
 - Fix: **the project list in the sidebar scrolls again** in the layouts Modern and Knowunity (and Custom with floating
   panels). With many projects the lower ones and "New app" could not be reached.
 
